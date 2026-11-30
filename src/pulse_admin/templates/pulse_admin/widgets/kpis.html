@@ -1,0 +1,21 @@
+{% load i18n pulse_admin %}
+<h2 class="visually-hidden">{{ title }}</h2>
+<div class="pa-kpis">
+  {% for tile in tiles %}
+    <a class="pa-kpi" href="{% if tile.entry.insights_url %}{{ tile.entry.insights_url }}{% else %}{{ tile.entry.url }}{% endif %}">
+      <div class="pa-kpi-head"><span class="pa-kpi-icon">{{ tile.icon }}</span><span class="pa-kpi-label">{{ tile.entry.name }}</span></div>
+      <div class="pa-kpi-value">{{ tile.total }}</div>
+      <div class="pa-kpi-foot">
+        {% if tile.current is not None %}
+          <span class="pa-kpi-new">{% blocktranslate with count=tile.current %}{{ count }} new{% endblocktranslate %}</span>
+          {{ tile.delta }}
+        {% else %}
+          <span class="pa-muted">{% translate 'Total records' %}</span>
+        {% endif %}
+      </div>
+      {% if tile.sparkline %}<div class="pa-kpi-spark">{{ tile.sparkline }}</div>{% endif %}
+    </a>
+  {% empty %}
+    <div class="pa-card pa-empty">{% translate 'Register a model in the admin to see its metrics here.' %}</div>
+  {% endfor %}
+</div>

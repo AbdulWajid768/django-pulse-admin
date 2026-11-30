@@ -1,0 +1,61 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls pulse_admin %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} pa-insights-page{% endblock %}
+{% block coltype %}colM{% endblock %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+  <li><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a></li>
+  <li><a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a></li>
+  {% if entry.url %}<li><a href="{{ entry.url }}">{{ opts.verbose_name_plural|capfirst }}</a></li>{% endif %}
+  <li aria-current="page">{% translate 'Insights' %}</li>
+</ol>
+{% endblock %}
+
+{% block content_title %}
+<div class="pa-page-head">
+  <div class="pa-page-title-icon">
+    <span class="pa-card-icon pa-card-icon-lg">{{ icon }}</span>
+    <div>
+      <h1>{{ title }}</h1>
+      <p class="pa-muted">{% if stats.date_field %}{% blocktranslate with field=stats.date_field %}Based on the “{{ field }}” field.{% endblocktranslate %}{% else %}{% translate 'This model has no creation date field, so only totals and breakdowns are shown.' %}{% endif %}</p>
+    </div>
+  </div>
+  <div class="pa-head-actions">
+    {% if stats.date_field %}{% include "pulse_admin/includes/range_picker.html" %}{% endif %}
+    {% if entry.url %}<a class="button pa-button-secondary" href="{{ entry.url }}">{% pulse_icon "table" 16 %} {% translate 'Open list' %}</a>{% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="pa-dashboard">
+  <section class="pa-widget pa-span-6">
+    <div class="pa-kpis">
+      <div class="pa-kpi"><div class="pa-kpi-head"><span class="pa-kpi-label">{% translate 'Total records' %}</span></div><div class="pa-kpi-value">{{ total }}</div></div>
+      {% if stats.date_field %}
+      <div class="pa-kpi"><div class="pa-kpi-head"><span class="pa-kpi-label">{% blocktranslate with days=period.days %}New in last {{ days }} days{% endblocktranslate %}</span></div><div class="pa-kpi-value">{{ current }}</div><div class="pa-kpi-foot">{{ delta }} <span class="pa-muted">{% translate 'vs previous period' %}</span></div></div>
+      <div class="pa-kpi"><div class="pa-kpi-head"><span class="pa-kpi-label">{% translate 'Previous period' %}</span></div><div class="pa-kpi-value">{{ previous }}</div></div>
+      <div class="pa-kpi"><div class="pa-kpi-head"><span class="pa-kpi-label">{% blocktranslate with unit=period.granularity %}Average per {{ unit }}{% endblocktranslate %}</span></div><div class="pa-kpi-value">{{ per_bucket }}</div></div>
+      {% endif %}
+    </div>
+  </section>
+  {% if trend %}
+  <section class="pa-widget pa-span-6">
+    <div class="pa-card">
+      <header class="pa-card-head"><div class="pa-card-title"><span class="pa-card-icon">{% pulse_icon "chart" 16 %}</span><h2>{% blocktranslate with name=opts.verbose_name_plural %}New {{ name }}{% endblocktranslate %}</h2></div></header>
+      <div class="pa-card-body">{{ trend }}</div>
+    </div>
+  </section>
+  {% endif %}
+  {% for item in breakdowns %}
+  <section class="pa-widget pa-span-{% if breakdowns|length == 1 %}6{% else %}3{% endif %}">
+    <div class="pa-card">
+      <header class="pa-card-head"><div class="pa-card-title"><span class="pa-card-icon">{% pulse_icon "bars" 16 %}</span><h2>{% blocktranslate with field=item.title %}By {{ field }}{% endblocktranslate %}</h2></div></header>
+      <div class="pa-card-body">{{ item.bars }}</div>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

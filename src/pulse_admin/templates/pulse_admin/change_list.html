@@ -1,0 +1,16 @@
+{% extends "admin/change_list.html" %}
+{% block content %}
+  {% if pulse_kpis %}
+  <div class="pa-kpis pa-kpis-compact" role="group" aria-label="{{ cl.opts.verbose_name_plural|capfirst }}">
+    {% for tile in pulse_kpis %}
+      <div class="pa-kpi">
+        <div class="pa-kpi-head"><span class="pa-kpi-label">{{ tile.label }}</span></div>
+        <div class="pa-kpi-value">{{ tile.value }}</div>
+        {% if tile.delta or tile.hint %}<div class="pa-kpi-foot">{{ tile.delta|default:"" }} {% if tile.hint %}<span class="pa-muted">{{ tile.hint }}</span>{% endif %}</div>{% endif %}
+        {% if tile.sparkline %}<div class="pa-kpi-spark">{{ tile.sparkline }}</div>{% endif %}
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

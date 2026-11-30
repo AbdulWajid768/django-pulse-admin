@@ -1,0 +1,43 @@
+{% load i18n pulse_admin %}
+<button class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar" aria-label="{% translate 'Toggle navigation' %}"></button>
+<nav class="sticky pa-sidebar" id="nav-sidebar" aria-label="{% translate 'Sidebar' %}">
+  <a class="pa-side-home{% if request.resolver_match.url_name == "index" %} current-model{% endif %}" href="{% url 'admin:index' %}">
+    {% pulse_icon "grid" 16 %}<span>{% translate 'Dashboard' %}</span>
+  </a>
+  <div class="pa-side-filter">
+    {% pulse_icon "search" 14 %}
+    <input type="search" id="nav-filter" placeholder="{% translate 'Filter…' %}" aria-label="{% translate 'Filter navigation items' %}">
+  </div>
+  {% for app in available_apps %}
+    <div class="app-{{ app.app_label }} module pa-side-app{% if app.app_url in request.path|urlencode %} current-app{% endif %}" data-pulse-app="{{ app.app_label }}">
+      <table>
+        <caption>
+          <button type="button" class="pa-side-app-toggle" aria-expanded="true" data-pulse-app-toggle>
+            {% pulse_icon "chevron-down" 12 %}
+          </button>
+          <a href="{{ app.app_url }}" class="section">{{ app.name }}</a>
+        </caption>
+        <thead class="visually-hidden">
+          <tr>
+            <th scope="col">{% translate 'Icon' %}</th>
+            <th scope="col">{% translate 'Model name' %}</th>
+            <th scope="col">{% translate 'Add link' %}</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for model in app.models %}
+          {% with model_name=model.object_name|lower %}
+            <tr class="model-{{ model_name }}{% if model.admin_url and model.admin_url in request.path|urlencode %} current-model{% endif %}">
+              <td class="pa-side-icon" aria-hidden="true">{% pulse_model_icon app.app_label model.object_name 16 %}</td>
+              <th scope="row" id="pa-nav-{{ app.app_label }}-{{ model_name }}">{% if model.admin_url %}<a href="{{ model.admin_url }}"{% if model.admin_url in request.path|urlencode %} aria-current="page"{% endif %}>{{ model.name }}</a>{% else %}{{ model.name }}{% endif %}</th>
+              <td class="pa-side-add">{% if model.add_url %}<a href="{{ model.add_url }}" class="addlink" title="{% translate 'Add' %}" aria-describedby="pa-nav-{{ app.app_label }}-{{ model_name }}"><span class="visually-hidden">{% translate 'Add' %}</span></a>{% endif %}</td>
+            </tr>
+          {% endwith %}
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% empty %}
+    <p class="pa-muted">{% translate 'You don’t have permission to view or edit anything.' %}</p>
+  {% endfor %}
+</nav>

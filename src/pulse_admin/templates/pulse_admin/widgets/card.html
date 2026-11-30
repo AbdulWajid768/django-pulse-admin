@@ -1,0 +1,13 @@
+{% load pulse_admin %}
+<div class="pa-card">
+  {% block header %}
+  {% if title %}
+  <header class="pa-card-head">
+    <div class="pa-card-title">{% if icon %}<span class="pa-card-icon">{% pulse_icon icon 16 %}</span>{% endif %}<h2>{{ title }}</h2></div>
+    {% if subtitle %}<p class="pa-card-sub">{{ subtitle }}</p>{% endif %}
+    {% block actions %}{% endblock %}
+  </header>
+  {% endif %}
+  {% endblock %}
+  <div class="pa-card-body">{% block body %}{% endblock %}</div>
+</div>

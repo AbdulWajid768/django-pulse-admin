@@ -1,0 +1,23 @@
+{% extends "admin/index.html" %}
+{% load i18n %}
+
+{% block bodyclass %}{{ block.super }} app-{{ app_label }}{% endblock %}
+
+{% if not is_popup %}
+{% block nav-breadcrumbs %}
+  <nav aria-label="{% translate 'Breadcrumbs' %}">
+    <ol class="breadcrumbs">
+      <li><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a></li>
+      <li aria-current="page">
+      {% for app in app_list %}{{ app.name }}
+      {% endfor %}
+      </li>
+    </ol>
+  </nav>
+{% endblock %}
+{% endif %}
+
+{# Pulse keeps the navigation sidebar on app pages, unlike the stock admin. #}
+{% block nav-sidebar %}{% include "admin/nav_sidebar.html" %}{% endblock %}
+
+{% block sidebar %}{% endblock %}

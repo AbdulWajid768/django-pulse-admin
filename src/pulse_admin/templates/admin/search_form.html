@@ -1,0 +1,33 @@
+{% load i18n static pulse_admin %}
+{% if cl.search_fields %}
+<div id="toolbar">
+<h2 id="changelist-search-form" class="visually-hidden">{% blocktranslate with name=cl.opts.verbose_name_plural %}Search {{ name }}{% endblocktranslate %}</h2>
+<form id="changelist-search" method="get" role="search" aria-labelledby="changelist-search-form">
+<div><!-- DIV needed for valid HTML -->
+<label for="searchbar">{% pulse_icon "search" 16 label=_("Search") %}</label>
+<input type="text" size="40" name="{{ search_var }}" value="{{ cl.query }}" id="searchbar" placeholder="{% blocktranslate with name=cl.opts.verbose_name_plural %}Search {{ name }}…{% endblocktranslate %}"{% if cl.search_help_text %} aria-describedby="searchbar_helptext"{% endif %}>
+<input type="submit" value="{% translate 'Search' %}">
+{% if show_result_count %}
+    <span class="small quiet">{% blocktranslate count counter=cl.result_count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %} (<a href="?{% if cl.is_popup %}{{ is_popup_var }}=1{% if cl.add_facets %}&{% endif %}{% endif %}{% if cl.add_facets %}{{ is_facets_var }}{% endif %}">{% if cl.show_full_result_count %}{% blocktranslate with full_result_count=cl.full_result_count %}{{ full_result_count }} total{% endblocktranslate %}{% else %}{% translate "Show all" %}{% endif %}</a>)</span>
+{% endif %}
+{% for pair in cl.params.items %}
+    {% if pair.0 != search_var %}<input type="hidden" name="{{ pair.0 }}" value="{{ pair.1 }}">{% endif %}
+{% endfor %}
+</div>
+{% if cl.search_help_text %}
+<br class="clear">
+<div class="help" id="searchbar_helptext">{{ cl.search_help_text }}</div>
+{% endif %}
+</form></div>
+{% endif %}
+{% pulse_filter_chips cl as chips %}
+{% if chips %}
+<div class="pa-chips" role="list" aria-label="{% translate 'Active filters' %}">
+  {% for chip in chips %}
+    <span class="pa-chip" role="listitem"><span class="pa-chip-title">{{ chip.title }}:</span> {{ chip.value }}
+      <a href="{{ chip.remove_url }}" class="pa-chip-remove" aria-label="{% blocktranslate with title=chip.title %}Remove {{ title }} filter{% endblocktranslate %}">{% pulse_icon "x" 12 %}</a>
+    </span>
+  {% endfor %}
+  {% if chips|length > 1 %}<a class="pa-chip-clear" href="{{ cl.clear_all_filters_qs }}">{% translate 'Clear all' %}</a>{% endif %}
+</div>
+{% endif %}

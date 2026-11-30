@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% load i18n pulse_admin %}
+
+{% block bodyclass %}{{ block.super }} dashboard pa-dashboard-page{% endblock %}
+{% block coltype %}colM{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+
+{% block content_title %}
+<div class="pa-page-head">
+  <div>
+    <h1>{{ title }}</h1>
+    <p class="pa-muted">{% blocktranslate with name=user.get_short_name|default:user.get_username %}Welcome back, {{ name }}. Here’s what changed in the last {{ pulse_range }} days.{% endblocktranslate %}</p>
+  </div>
+  {% include "pulse_admin/includes/range_picker.html" %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="pa-dashboard">
+  {% for item in pulse_widgets %}
+    <section class="pa-widget pa-span-{{ item.span }}">{{ item.html }}</section>
+  {% empty %}
+    <div class="pa-card pa-empty">{% translate 'No widgets are configured for this dashboard.' %}</div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block sidebar %}{% endblock %}

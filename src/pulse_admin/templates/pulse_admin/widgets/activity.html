@@ -1,0 +1,7 @@
+{% extends "pulse_admin/widgets/card.html" %}
+{% load i18n %}
+{% block actions %}<span class="pa-pill">{{ scope }}</span>{% endblock %}
+{% block body %}
+  <div class="pa-activity-total"><span class="pa-kpi-value pa-kpi-value-sm">{{ total }}</span> <span class="pa-muted">{% translate 'actions' %}</span></div>
+  {% if has_data %}{{ chart }}{{ mix }}{% else %}<div class="pa-empty">{% translate 'No admin activity in this period.' %}</div>{% endif %}
+{% endblock %}

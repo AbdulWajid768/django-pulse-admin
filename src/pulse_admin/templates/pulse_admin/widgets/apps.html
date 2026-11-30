@@ -1,0 +1,22 @@
+{% extends "pulse_admin/widgets/card.html" %}
+{% load i18n pulse_admin %}
+{% block body %}
+<div class="pa-apps">
+  {% for app in apps %}
+  <div class="pa-app">
+    <h3 class="pa-app-title">{{ app.icon }}{% if app.url %}<a href="{{ app.url }}">{{ app.name }}</a>{% else %}{{ app.name }}{% endif %}</h3>
+    <ul class="pa-app-models">
+      {% for item in app.models %}
+      <li>
+        {% if item.entry.url %}<a class="pa-app-model" href="{{ item.entry.url }}">{{ item.icon }}<span>{{ item.entry.name }}</span></a>{% else %}<span class="pa-app-model">{{ item.icon }}<span>{{ item.entry.name }}</span></span>{% endif %}
+        <span class="pa-app-actions">
+          {% if show_insights and item.entry.insights_url %}<a href="{{ item.entry.insights_url }}" title="{% translate 'Insights' %}" aria-label="{% blocktranslate with name=item.entry.name %}{{ name }} insights{% endblocktranslate %}" class="pa-mini-btn">{% pulse_icon "chart" 14 %}</a>{% endif %}
+          {% if item.entry.add_url %}<a href="{{ item.entry.add_url }}" title="{% translate 'Add' %}" aria-label="{% blocktranslate with name=item.entry.singular %}Add {{ name }}{% endblocktranslate %}" class="pa-mini-btn">{% pulse_icon "plus" 14 %}</a>{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% load i18n pulse_admin %}
+<nav class="pa-segmented-control" aria-label="{% translate 'Reporting period' %}">
+  {% for days in pulse_ranges %}
+    <a href="{% pulse_range_url days %}"{% if days == pulse_range %} aria-current="true" class="is-active"{% endif %}>
+      {% if days == 365 %}{% translate '12 months' %}{% else %}{% blocktranslate %}{{ days }} days{% endblocktranslate %}{% endif %}
+    </a>
+  {% endfor %}
+</nav>

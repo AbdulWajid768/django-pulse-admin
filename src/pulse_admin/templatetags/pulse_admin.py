@@ -1,0 +1,166 @@
+from __future__ import annotations
+
+from django import template
+from django.templatetags.static import static
+from django.urls import NoReverseMatch, reverse
+from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
+from django.utils.text import capfirst
+from django.utils.translation import gettext as _
+
+from .. import __version__, charts, conf, icons
+
+register = template.Library()
+
+
+def _current_app(context) -> str:
+    request = context.get("request")
+    return getattr(request, "current_app", None) or "admin"
+
+
+@register.simple_tag(takes_context=True)
+def pulse_config(context) -> dict:
+    """Everything the base template needs, resolved once per page."""
+    request = context.get("request")
+    cached = getattr(request, "_pulse_config", None)
+    if cached is not None:
+        return cached
+    namespace = _current_app(context)
+    try:
+        search_url = reverse(f"{namespace}:pulse_search")
+    except NoReverseMatch:
+        search_url = None
+    logo = conf.get("LOGO")
+    if logo and not logo.startswith(("http://", "https://", "/", "data:")):
+        logo = static(logo)
+    config = {
+        "version": __version__,
+        "brand_color": conf.brand_color(),
+        "logo": logo,
+        "environment": conf.environment(request) if request is not None else None,
+        "palette": bool(conf.get("COMMAND_PALETTE")),
+        "search_url": search_url,
+        "search_min_length": conf.get("SEARCH_MIN_LENGTH"),
+    }
+    if request is not None:
+        request._pulse_config = config
+    return config
+
+
+@register.simple_tag
+def pulse_icon(name, size=18, label="", css_class=""):
+    return icons.svg(name, size=size, label=label, css_class=css_class)
+
+
+@register.simple_tag
+def pulse_model_icon(app_label, model_name, size=16):
+    return icons.svg(icons.name_for_model(app_label, str(model_name)), size=size)
+
+
+@register.simple_tag
+def pulse_icon_sprite():
+    """All icons as ``<symbol>`` elements so JavaScript can reference them."""
+    symbols = format_html_join(
+        "",
+        '<symbol id="pa-i-{}" viewBox="0 0 24 24">{}</symbol>',
+        ((name, mark_safe(body)) for name, body in icons.ICONS.items()),
+    )
+    return format_html(
+        '<svg xmlns="http://www.w3.org/2000/svg" class="pa-sprite" aria-hidden="true">{}</svg>',
+        symbols,
+    )
+
+
+@register.simple_tag
+def pulse_palette_items(available_apps):
+    """Navigation entries for the command palette (rendered with json_script)."""
+    items = []
+    for app in available_apps or []:
+        for model in app.get("models", []):
+            icon = icons.name_for_model(app["app_label"], model["object_name"])
+            if model.get("admin_url"):
+                items.append(
+                    {
+                        "title": str(model["name"]),
+                        "subtitle": str(app["name"]),
+                        "url": model["admin_url"],
+                        "icon": icon,
+                        "kind": "model",
+                    }
+                )
+            if model.get("add_url"):
+                items.append(
+                    {
+                        "title": _("Add %(name)s") % {"name": str(model["name"]).lower()},
+                        "subtitle": str(app["name"]),
+                        "url": model["add_url"],
+                        "icon": "plus",
+                        "kind": "action",
+                    }
+                )
+    return items
+
+
+@register.simple_tag
+def pulse_filter_chips(cl):
+    """Active change-list filters as removable chips."""
+    chips = []
+    if cl is None:
+        return chips
+    active = cl.get_filters_params()
+    for spec in getattr(cl, "filter_specs", []):
+        params = [p for p in spec.expected_parameters() if p and p in active]
+        if not params:
+            continue
+        selected = [str(c["display"]) for c in spec.choices(cl) if c.get("selected")]
+        if not selected:
+            selected = [", ".join(map(str, _as_list(active[p]))) for p in params]
+        chips.append(
+            {
+                "title": capfirst(str(spec.title)),
+                "value": ", ".join(selected),
+                "remove_url": cl.get_query_string(remove=params),
+            }
+        )
+    if getattr(cl, "query", ""):
+        chips.append(
+            {
+                "title": _("Search"),
+                "value": cl.query,
+                "remove_url": cl.get_query_string(remove=["q"]),
+            }
+        )
+    return chips
+
+
+def _as_list(value):
+    return value if isinstance(value, (list, tuple)) else [value]
+
+
+@register.simple_tag(takes_context=True)
+def pulse_range_url(context, days):
+    """The current URL with ``range`` set to ``days``, other params preserved."""
+    request = context["request"]
+    params = request.GET.copy()
+    params["range"] = days
+    return "?" + params.urlencode()
+
+
+@register.filter
+def pulse_compact(value):
+    return charts.compact(value)
+
+
+@register.filter
+def pulse_initials(user):
+    name = ""
+    if hasattr(user, "get_full_name"):
+        name = user.get_full_name() or ""
+    if not name.strip():
+        name = user.get_username() if hasattr(user, "get_username") else str(user)
+    parts = [p for p in name.replace(".", " ").replace("_", " ").split() if p]
+    if not parts:
+        return "?"
+    if len(parts) == 1:
+        return parts[0][:2].upper()
+    return (parts[0][0] + parts[-1][0]).upper()

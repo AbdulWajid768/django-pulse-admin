@@ -1,0 +1,19 @@
+{% load i18n admin_urls pulse_admin %}
+
+{% block object-tools-items %}
+  {% pulse_config as pulse %}
+  {% if pulse.search_url and not is_popup %}
+  {% url 'admin:pulse_insights' cl.opts.app_label cl.opts.model_name as insights_url %}
+  {% if insights_url %}
+  <li><a href="{{ insights_url }}" class="pa-tool-insights">{% pulse_icon "chart" 14 %} {% translate 'Insights' %}</a></li>
+  {% endif %}
+  {% endif %}
+  {% if has_add_permission %}
+  <li>
+    {% url cl.opts|admin_urlname:'add' as add_url %}
+    <a href="{% add_preserved_filters add_url is_popup to_field %}" class="addlink">
+      {% blocktranslate with cl.opts.verbose_name as name %}Add {{ name }}{% endblocktranslate %}
+    </a>
+  </li>
+  {% endif %}
+{% endblock %}

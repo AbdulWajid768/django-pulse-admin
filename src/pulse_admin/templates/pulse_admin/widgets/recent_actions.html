@@ -1,0 +1,25 @@
+{% extends "pulse_admin/widgets/card.html" %}
+{% load i18n %}
+{% block body %}
+{% if entries %}
+<ol class="pa-feed">
+  {% for entry in entries %}
+  <li class="pa-feed-item">
+    <span class="pa-feed-dot pa-feed-{% if entry.is_addition %}add{% elif entry.is_change %}change{% else %}delete{% endif %}" aria-hidden="true"></span>
+    <div class="pa-feed-text">
+      <span class="visually-hidden">{% if entry.is_addition %}{% translate 'Added:' %}{% elif entry.is_change %}{% translate 'Changed:' %}{% elif entry.is_deletion %}{% translate 'Deleted:' %}{% endif %}</span>
+      {% if entry.is_deletion or not entry.get_admin_url %}<span class="pa-feed-object">{{ entry.object_repr }}</span>{% else %}<a class="pa-feed-object" href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>{% endif %}
+      <span class="pa-feed-meta">
+        {% if entry.is_addition %}{% translate 'Added' %}{% elif entry.is_change %}{% translate 'Changed' %}{% else %}{% translate 'Deleted' %}{% endif %}
+        {% if entry.content_type %}· {{ entry.content_type.name|capfirst }}{% endif %}
+        {% if show_user %}· {% firstof entry.user.get_short_name entry.user.get_username %}{% endif %}
+        · <time datetime="{{ entry.action_time|date:'c' }}">{% blocktranslate with ago=entry.action_time|timesince %}{{ ago }} ago{% endblocktranslate %}</time>
+      </span>
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<div class="pa-empty">{% translate 'None available' %}</div>
+{% endif %}
+{% endblock %}

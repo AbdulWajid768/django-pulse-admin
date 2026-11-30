@@ -1,0 +1,11 @@
+{
+  "name": "pulse-admin-js-tests",
+  "private": true,
+  "description": "Unit tests for pulse_admin/static/pulse_admin/js/pulse.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

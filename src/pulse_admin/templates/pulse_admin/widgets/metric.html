@@ -1,0 +1,8 @@
+{% extends "pulse_admin/widgets/card.html" %}
+{% block body %}
+<div class="pa-metric">
+  <div class="pa-kpi-value">{{ prefix }}{{ value }}{{ suffix }}</div>
+  {% if delta %}<div class="pa-kpi-foot">{{ delta }} <span class="pa-muted">{{ period_label }}</span></div>{% endif %}
+  {% if sparkline %}<div class="pa-metric-spark">{{ sparkline }}</div>{% endif %}
+</div>
+{% endblock %}

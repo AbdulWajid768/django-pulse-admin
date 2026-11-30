@@ -1,0 +1,5 @@
+{% load i18n %}
+<div class="pa-card pa-card-error" role="alert">
+  <header class="pa-card-head"><div class="pa-card-title"><h2>{{ widget.title|default:_("Widget") }}</h2></div></header>
+  <div class="pa-card-body pa-empty">{% translate 'This widget could not be loaded. The error has been logged.' %}</div>
+</div>
