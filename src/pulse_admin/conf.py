@@ -18,7 +18,14 @@ DEFAULTS: dict[str, Any] = {
     "SITE_HEADER": None,
     "INDEX_TITLE": None,
     "BRAND_COLOR": None,
+    # Colour preset, one of THEMES. BRAND_COLOR, when set, replaces its accent.
+    "THEME": "indigo",
+    # None for the Pulse mark, "monogram" for the site's initial, or an image:
+    # a static path, a root-relative path or an absolute URL.
     "LOGO": None,
+    "LOGO_DARK": None,  # optional image for dark mode
+    # None for the Pulse mark, False for no favicon, or an image path/URL.
+    "FAVICON": None,
     # A label (str), a (label, kind) tuple, or a dotted path / callable taking
     # the request and returning either. kind is one of BADGE_KINDS.
     "ENVIRONMENT": None,
@@ -66,12 +73,15 @@ DEFAULTS: dict[str, Any] = {
     "COMMAND_PALETTE": True,
     "SEARCH_RESULTS_PER_MODEL": 5,
     "SEARCH_MIN_LENGTH": 2,
+    # Prefetch admin pages on hover (Speculation Rules) for near-instant clicks.
+    "PREFETCH": True,
     # Change list
     "SHOW_INSIGHTS": True,
     "CSV_EXPORT_MAX_ROWS": None,
 }
 
 BADGE_KINDS = ("danger", "warning", "success", "info", "neutral")
+THEMES = ("indigo", "ocean", "emerald", "graphite")
 _HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
 
@@ -91,6 +101,24 @@ def brand_color() -> str | None:
     """Return BRAND_COLOR if it is a safe hex colour, else ``None``."""
     value = get("BRAND_COLOR")
     return value if is_hex_color(value) else None
+
+
+def on_color(hex_color: str) -> str:
+    """Return black or white, whichever reads better on ``hex_color`` (WCAG)."""
+    digits = hex_color.lstrip("#")
+    if len(digits) == 3:
+        digits = "".join(c * 2 for c in digits)
+    channels = [int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    # Contrast with white is 1.05 / (L + 0.05); with black, (L + 0.05) / 0.05.
+    return "#fff" if 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05 else "#111113"
+
+
+def theme() -> str:
+    """Return the THEME setting if it names a preset, else the default."""
+    value = get("THEME")
+    return value if value in THEMES else DEFAULTS["THEME"]
 
 
 def resolve(value: Any) -> Any:

@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import functools
+import hashlib
+from pathlib import Path
+
 from django import template
 from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
@@ -11,6 +15,29 @@ from django.utils.translation import gettext as _
 from .. import __version__, charts, conf, icons
 
 register = template.Library()
+
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static" / "pulse_admin"
+
+
+@functools.cache
+def asset_version() -> str:
+    """A short hash of Pulse's CSS and JS, so browsers fetch them again after
+    every change instead of serving a stale cached copy."""
+    digest = hashlib.sha256()
+    for name in ("css/pulse.min.css", "js/pulse.js"):
+        digest.update((STATIC_DIR / name).read_bytes())
+    return digest.hexdigest()[:10]
+
+
+def _asset_url(value):
+    """A static path becomes its static URL; URLs and root-relative paths pass
+    through; empty values (None, False, "") become None."""
+    if not value:
+        return None
+    if value.startswith(("http://", "https://", "/", "data:")):
+        return value
+    return static(value)
 
 
 def _current_app(context) -> str:
@@ -30,17 +57,26 @@ def pulse_config(context) -> dict:
         search_url = reverse(f"{namespace}:pulse_search")
     except NoReverseMatch:
         search_url = None
+    brand = conf.brand_color()
     logo = conf.get("LOGO")
-    if logo and not logo.startswith(("http://", "https://", "/", "data:")):
-        logo = static(logo)
+    favicon = conf.get("FAVICON")
     config = {
         "version": __version__,
-        "brand_color": conf.brand_color(),
-        "logo": logo,
+        "asset_version": asset_version(),
+        "theme": conf.theme(),
+        "brand_color": brand,
+        "brand_on": conf.on_color(brand) if brand else None,
+        "logo": None if logo in (None, "monogram") else _asset_url(logo),
+        "logo_dark": _asset_url(conf.get("LOGO_DARK")) if logo != "monogram" else None,
+        "logo_monogram": logo == "monogram",
+        "favicon": (
+            static("pulse_admin/img/pulse-mark.svg") if favicon is None else _asset_url(favicon)
+        ),
         "environment": conf.environment(request) if request is not None else None,
         "palette": bool(conf.get("COMMAND_PALETTE")),
         "search_url": search_url,
         "search_min_length": conf.get("SEARCH_MIN_LENGTH"),
+        "prefetch_root": reverse(f"{namespace}:index") if conf.get("PREFETCH") else None,
     }
     if request is not None:
         request._pulse_config = config

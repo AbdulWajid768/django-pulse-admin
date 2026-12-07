@@ -31,8 +31,59 @@ def test_dashboard(admin_client, data):
     page = html(admin_client.get("/admin/", {"range": "7"}))
     assert "Welcome back, Ada" in page
     assert 'aria-current="true" class="is-active"' in page
-    assert "pa-dashboard" in page and "pulse.css" in page and "pulse.js" in page
+    assert "pa-dashboard" in page and "pulse.min.css?v=" in page and "pulse.js?v=" in page
+    assert "pa-theme-indigo" in page
     assert 'id="pulse-palette-data"' in page and "pa-i-users" in page
+
+
+@pytest.mark.django_db
+def test_default_logo_is_the_pulse_mark_with_a_favicon(admin_client):
+    page = html(admin_client.get("/admin/"))
+    assert "pa-logo-pulse" in page and '<svg viewBox="0 0 32 32"' in page
+    assert '<link rel="icon" href="/static/pulse_admin/img/pulse-mark.svg">' in page
+
+
+@pytest.mark.django_db
+@override_settings(PULSE_ADMIN={"LOGO": "monogram", "LOGO_DARK": "img/dark.svg", "FAVICON": False})
+def test_monogram_logo_without_favicon(admin_client):
+    page = html(admin_client.get("/admin/"))
+    assert "pa-logo-mark" in page and "pa-logo-pulse" not in page
+    assert "img/dark.svg" not in page and 'rel="icon"' not in page
+
+
+@pytest.mark.django_db
+@override_settings(
+    PULSE_ADMIN={
+        "LOGO": "img/wordmark.svg",
+        "LOGO_DARK": "https://cdn.example.com/wordmark-dark.svg",
+        "FAVICON": "img/favicon.png",
+    }
+)
+def test_logo_with_dark_variant_and_custom_favicon(admin_client):
+    page = html(admin_client.get("/admin/"))
+    assert (
+        'src="/static/img/wordmark.svg" alt="" class="pa-logo pa-logo-image pa-logo-light"' in page
+    )
+    assert (
+        'src="https://cdn.example.com/wordmark-dark.svg" alt="" class="pa-logo pa-logo-image pa-logo-dark"'
+        in page
+    )
+    assert '<link rel="icon" href="/static/img/favicon.png">' in page
+
+
+@pytest.mark.django_db
+@override_settings(PULSE_ADMIN={"THEME": "graphite"})
+def test_theme_preset_class(admin_client):
+    assert "pulse pa-theme-graphite" in html(admin_client.get("/admin/"))
+
+
+@pytest.mark.django_db
+def test_hover_prefetch_is_on_by_default_and_off_in_popups(admin_client):
+    assert 'data-prefetch-root="/admin/"' in html(admin_client.get("/admin/"))
+    popup = html(admin_client.get("/admin/testapp/customer/", {"_popup": "1"}))
+    assert "data-prefetch-root" not in popup
+    with override_settings(PULSE_ADMIN={"PREFETCH": False}):
+        assert "data-prefetch-root" not in html(admin_client.get("/admin/"))
 
 
 @pytest.mark.django_db
@@ -63,7 +114,7 @@ def test_dashboard_without_widgets(admin_client):
 def test_branding_settings(admin_client):
     page = html(admin_client.get("/admin/"))
     assert "<title>Overview | Acme admin</title>" in page
-    assert "--pa-brand-user:#ff0066" in page
+    assert "--pa-brand-user:#ff0066;--pa-on-brand-user:#111113" in page
     assert "pa-env-danger" in page and "Production" in page
     assert 'src="/static/img/logo.svg"' in page
     assert "pulse-palette" not in page and "data-pulse-palette-open" not in page
@@ -107,7 +158,7 @@ def test_site_without_csv_export():
 @pytest.mark.django_db
 def test_login_page_is_skinned(client):
     page = html(client.get("/admin/login/"))
-    assert "pa-logo-mark" in page and "pulse.css" in page and "theme-toggle" in page
+    assert "pa-logo-mark" in page and "pulse.min.css" in page and "theme-toggle" in page
 
 
 @pytest.mark.django_db
@@ -193,7 +244,7 @@ def test_changelist_invalid_filter_redirects(admin_client, data):
 @pytest.mark.django_db
 def test_plain_site_gets_skin_only(admin_client, data):
     page = html(admin_client.get("/plain/"))
-    assert "pulse.css" in page and "pa-kpi" not in page
+    assert "pulse.min.css" in page and "pa-kpi" not in page
     assert 'data-search-url=""' in page
     page = html(admin_client.get("/plain/testapp/customer/"))
     assert "pa-tool-insights" not in page and "pa-kpis-compact" in page
@@ -417,3 +468,16 @@ def test_pages_work_when_get_queryset_is_empty(admin_client, data, monkeypatch):
         admin_client.get("/admin/pulse-admin/insights/testapp/customer/")
     )
     assert "pa-kpis-compact" in html(admin_client.get("/admin/testapp/customer/"))
+
+
+@pytest.mark.django_db
+def test_project_base_site_can_extend_pulse_and_theme_it(admin_client, settings, tmp_path):
+    (tmp_path / "admin").mkdir()
+    (tmp_path / "admin" / "base_site.html").write_text(
+        '{% extends "pulse_admin/base_site.html" %}'
+        '{% block pulse_extrastyle %}<link rel="stylesheet" href="/my-theme.css">{% endblock %}'
+    )
+    settings.TEMPLATES = [{**settings.TEMPLATES[0], "DIRS": [str(tmp_path)]}]
+    page = html(admin_client.get("/admin/"))
+    assert "pa-dashboard" in page and "pa-logo-mark" in page
+    assert page.index("pulse.min.css") < page.index("/my-theme.css")

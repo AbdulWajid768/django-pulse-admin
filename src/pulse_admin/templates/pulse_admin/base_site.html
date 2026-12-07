@@ -1,0 +1,115 @@
+{% extends "admin/base.html" %}
+{% load i18n static pulse_admin %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block responsive %}{% pulse_config as pulse %}
+  {{ block.super }}
+  {% if pulse.favicon %}<link rel="icon" href="{{ pulse.favicon }}">{% endif %}
+  <link rel="stylesheet" href="{% static 'pulse_admin/css/pulse.min.css' %}?v={{ pulse.asset_version }}">
+  {% if pulse.brand_color %}<style{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}>html:root{--pa-brand-user:{{ pulse.brand_color }};--pa-on-brand-user:{{ pulse.brand_on }}}</style>{% endif %}
+  <script src="{% static 'pulse_admin/js/pulse.js' %}?v={{ pulse.asset_version }}" defer{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}></script>
+  {% block pulse_extrastyle %}{% endblock %}
+{% endblock %}
+
+{% block bodyclass %}{% pulse_config as pulse %}{{ block.super }} pulse pa-theme-{{ pulse.theme }}{% endblock %}
+
+{% block branding %}{% pulse_config as pulse %}
+<div id="site-name" class="pa-brand">
+  <a href="{% url 'admin:index' %}" class="pa-brand-link">
+    {% block pulse_logo %}
+    {% if pulse.logo %}
+      <img src="{{ pulse.logo }}" alt="" class="pa-logo pa-logo-image{% if pulse.logo_dark %} pa-logo-light{% endif %}" height="28">
+      {% if pulse.logo_dark %}<img src="{{ pulse.logo_dark }}" alt="" class="pa-logo pa-logo-image pa-logo-dark" height="28">{% endif %}
+    {% elif pulse.logo_monogram %}
+      <span class="pa-logo pa-logo-mark" aria-hidden="true">{{ site_header|default:_('Django administration')|slice:":1"|upper }}</span>
+    {% else %}
+      <span class="pa-logo pa-logo-mark pa-logo-pulse" aria-hidden="true"><svg viewBox="0 0 32 32" width="20" height="20" focusable="false"><path d="M5.5 16.5h4.2l2.6-6.5 4.6 13 3.4-9.6 1.9 3.1h4.3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    {% endif %}
+    {% endblock %}
+    <span class="pa-brand-name">{{ site_header|default:_('Django administration') }}</span>
+  </a>
+  {% if pulse.environment %}<span class="pa-env pa-env-{{ pulse.environment.1 }}" title="{% translate 'Environment' %}">{{ pulse.environment.0 }}</span>{% endif %}
+</div>
+{% if user.is_anonymous %}
+  {% include "admin/color_theme_toggle.html" %}
+{% endif %}
+{% endblock %}
+
+{% block usertools %}{% pulse_config as pulse %}
+{% if has_permission %}
+<div id="user-tools" class="pa-usertools">
+  {% if pulse.palette %}
+  <button type="button" class="pa-palette-trigger" data-pulse-palette-open aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+    {% pulse_icon "search" 16 %}
+    <span class="pa-palette-trigger-text">{% translate 'Search or jump to…' %}</span>
+    <kbd class="pa-kbd" data-pulse-mod>Ctrl K</kbd>
+  </button>
+  {% endif %}
+  {% if site_url %}
+    <a href="{{ site_url }}" class="pa-icon-button" title="{% translate 'View site' %}" aria-label="{% translate 'View site' %}">{% pulse_icon "external" 18 %}</a>
+  {% endif %}
+  {% include "admin/color_theme_toggle.html" %}
+  <details class="pa-user-menu">
+    <summary aria-label="{% translate 'Account menu' %}">
+      <span class="pa-avatar" aria-hidden="true">{{ user|pulse_initials }}</span>
+      <span class="pa-user-name">{% firstof user.get_short_name user.get_username %}</span>
+      {% pulse_icon "chevron-down" 14 %}
+    </summary>
+    <div class="pa-menu" role="menu">
+      <div class="pa-menu-head">
+        <strong>{% firstof user.get_full_name user.get_username %}</strong>
+        {% if user.email %}<span class="pa-muted">{{ user.email }}</span>{% endif %}
+      </div>
+      {% block userlinks %}
+        {% if user.is_active and user.is_staff %}
+          {% url 'django-admindocs-docroot' as docsroot %}
+          {% if docsroot %}<a role="menuitem" href="{{ docsroot }}">{% pulse_icon "book" 16 %} {% translate 'Documentation' %}</a>{% endif %}
+        {% endif %}
+        {% if user.has_usable_password %}
+          <a role="menuitem" href="{% url 'admin:password_change' %}">{% pulse_icon "key" 16 %} {% translate 'Change password' %}</a>
+        {% endif %}
+        <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+          {% csrf_token %}
+          <button type="submit" role="menuitem">{% pulse_icon "logout" 16 %} {% translate 'Log out' %}</button>
+        </form>
+      {% endblock %}
+    </div>
+  </details>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}
+
+{% block footer %}{% pulse_config as pulse %}
+  {{ block.super }}
+  <span id="pulse-i18n" hidden data-density-compact="{% translate 'Compact rows' %}" data-density-comfortable="{% translate 'Comfortable rows' %}"{% if pulse.prefetch_root and not is_popup %} data-prefetch-root="{{ pulse.prefetch_root }}"{% endif %}></span>
+  {% if has_permission and pulse.palette %}
+    {% pulse_palette_items available_apps as palette_items %}
+    {{ palette_items|json_script:"pulse-palette-data" }}
+    {% pulse_icon_sprite %}
+    <dialog class="pa-palette" id="pulse-palette" aria-label="{% translate 'Command palette' %}"
+            data-search-url="{{ pulse.search_url|default:'' }}" data-min-length="{{ pulse.search_min_length }}">
+      <div class="pa-palette-box">
+        <div class="pa-palette-input">
+          {% pulse_icon "search" 18 %}
+          <input type="search" id="pulse-palette-input" autocomplete="off" spellcheck="false"
+                 placeholder="{% translate 'Search models, records and actions…' %}"
+                 role="combobox" aria-expanded="true" aria-controls="pulse-palette-results" aria-autocomplete="list">
+          <kbd class="pa-kbd">Esc</kbd>
+        </div>
+        <ul class="pa-palette-results" id="pulse-palette-results" role="listbox" aria-label="{% translate 'Results' %}"></ul>
+        <div class="pa-palette-foot">
+          <span><kbd class="pa-kbd">↑</kbd><kbd class="pa-kbd">↓</kbd> {% translate 'navigate' %}</span>
+          <span><kbd class="pa-kbd">↵</kbd> {% translate 'open' %}</span>
+          <span><kbd class="pa-kbd">/</kbd> {% translate 'search this list' %}</span>
+        </div>
+        <p class="visually-hidden" id="pulse-palette-i18n"
+           data-empty="{% translate 'No matches' %}" data-loading="{% translate 'Searching…' %}"
+           data-navigate="{% translate 'Go to' %}" data-records="{% translate 'Records' %}"
+           data-see-all="{% translate 'See all results' %}"></p>
+      </div>
+    </dialog>
+  {% endif %}
+{% endblock %}

@@ -38,6 +38,23 @@ def test_brand_color(value, expected):
         assert conf.brand_color() == expected
 
 
+@pytest.mark.parametrize(
+    "color,expected",
+    [("#5b57e6", "#fff"), ("#000", "#fff"), ("#ffd60a", "#111113"), ("#34d399", "#111113")],
+)
+def test_on_color_picks_the_more_readable_text(color, expected):
+    assert conf.on_color(color) == expected
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [(None, "indigo"), ("ocean", "ocean"), ("graphite", "graphite"), ("pink", "indigo")],
+)
+def test_theme(value, expected):
+    with override_settings(PULSE_ADMIN={} if value is None else {"THEME": value}):
+        assert conf.theme() == expected
+
+
 def test_resolve():
     assert conf.resolve("tests.test_conf.env_callable") is env_callable
     assert conf.resolve(env_callable) is env_callable
