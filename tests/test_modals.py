@@ -59,3 +59,14 @@ def test_frames_allowed_outside_a_pulse_site(settings):
     assert _frames_allowed(plain) is False  # DENY by default
     with override_settings(X_FRAME_OPTIONS="sameorigin"):
         assert _frames_allowed(plain) is True
+
+
+def test_pulse_tabs_marks_the_form(admin_client, db, monkeypatch):
+    from tests.testapp.admin import CustomerAdmin
+
+    page = admin_client.get("/admin/testapp/customer/add/").content.decode()
+    assert "data-pulse-tabs-all" not in page
+    assert 'data-tab-general="General"' in page
+    monkeypatch.setattr(CustomerAdmin, "pulse_tabs", True, raising=False)
+    page = admin_client.get("/admin/testapp/customer/add/").content.decode()
+    assert "<span hidden data-pulse-tabs-all></span>" in page

@@ -551,6 +551,87 @@
     );
   }
 
+  // ---------------------------------------------------------- form tabs
+  // Fieldsets with the "tab" class, inlines with classes = ["tab"], or every
+  // fieldset and inline when the ModelAdmin sets pulse_tabs = True, become
+  // tabs. The tab holding the first error opens first; otherwise the URL
+  // hash (#tab-2) or the first tab. Arrow keys, Home and End move between
+  // tabs (ARIA tabs pattern). Two or more tabs are needed.
+  function initTabs() {
+    const form = document.querySelector("#content-main form");
+    if (!form) return;
+    const all = Boolean(form.querySelector("[data-pulse-tabs-all]"));
+    const panels = [];
+    form.querySelectorAll("fieldset.module, .inline-group").forEach((node) => {
+      if (node.matches("fieldset") && node.closest(".inline-group, .pa-tabpanel")) return;
+      if (node.matches("fieldset") && node.parentElement.closest("fieldset")) return;
+      const own = node.matches(".inline-group") ? node.querySelector(":scope > fieldset.module, :scope > div > fieldset.module") : node;
+      if (all || (own && own.classList.contains("tab"))) panels.push(node);
+    });
+    if (panels.length < 2) return;
+    const strings = (document.getElementById("pulse-i18n") || { dataset: {} }).dataset;
+    const list = el("div", "pa-tabs");
+    list.setAttribute("role", "tablist");
+    const tabs = panels.map((panel, index) => {
+      const heading = panel.querySelector(".fieldset-heading, .inline-heading");
+      const label = (heading && heading.textContent.trim()) || strings.tabGeneral || "General";
+      const tab = el("button", "pa-tab", label);
+      tab.type = "button";
+      tab.id = "pa-tab-" + (index + 1);
+      tab.setAttribute("role", "tab");
+      panel.id = panel.id || "pa-tabpanel-" + (index + 1);
+      panel.classList.add("pa-tabpanel");
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      tab.setAttribute("aria-controls", panel.id);
+      const errors = panel.querySelectorAll(".errorlist li").length;
+      if (errors) {
+        const badge = el("span", "pa-tab-errors", String(errors));
+        badge.setAttribute("aria-label", (strings.tabErrors || "Errors") + ": " + errors);
+        tab.appendChild(badge);
+      }
+      list.appendChild(tab);
+      return tab;
+    });
+    panels[0].parentNode.insertBefore(list, panels[0]);
+
+    function select(index, focus) {
+      tabs.forEach((tab, i) => {
+        const on = i === index;
+        tab.setAttribute("aria-selected", String(on));
+        tab.tabIndex = on ? 0 : -1;
+        panels[i].classList.toggle("pa-tab-hidden", !on);
+      });
+      if (focus) tabs[index].focus();
+    }
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => {
+        select(index, false);
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, "", "#tab-" + (index + 1));
+        }
+      });
+    });
+    list.addEventListener("keydown", (event) => {
+      const current = tabs.indexOf(document.activeElement);
+      if (current === -1) return;
+      const moves = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: tabs.length - 1 };
+      if (!(event.key in moves)) return;
+      event.preventDefault();
+      const next = (moves[event.key] + tabs.length) % tabs.length;
+      tabs[next].click();
+      tabs[next].focus();
+    });
+
+    const failing = panels.findIndex((panel) => panel.querySelector(".errorlist li"));
+    const hashed = /^#tab-(\d+)$/.exec(window.location.hash);
+    let start = 0;
+    if (failing !== -1) start = failing;
+    else if (hashed && +hashed[1] >= 1 && +hashed[1] <= tabs.length) start = +hashed[1] - 1;
+    select(start, false);
+  }
+
   // --------------------------------------------- related-object dialogs
   // Django opens "add", "change", "delete" and raw-id lookups in popup
   // windows. It fires a cancellable jQuery event first (django:show-related,
@@ -678,6 +759,7 @@
     initPageJump();
     initPickers();
     initModals();
+    initTabs();
   }
 
   if (document.readyState === "loading") {

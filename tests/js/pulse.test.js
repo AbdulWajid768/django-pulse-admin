@@ -766,3 +766,81 @@ test("a page inside a Pulse dialog uses its parent as opener", () => {
     dom.window.eval(script);
   }
 });
+
+// -------------------------------------------------------------- form tabs
+
+const fieldset = (name, cls = "tab", extra = "") =>
+  `<fieldset class="module aligned ${cls}">${name ? `<h2 class="fieldset-heading">${name}</h2>` : ""}${extra}<div class="form-row"><fieldset><legend>radio</legend></fieldset></div></fieldset>`;
+const stacked = (name, cls = "tab") =>
+  `<div class="inline-group" id="items-group"><fieldset class="module ${cls}"><h2 class="inline-heading">${name}</h2><div class="inline-related">${fieldset("Item", "")}</div></fieldset></div>`;
+const tabular = (name, cls = "tab") =>
+  `<div class="inline-group" id="notes-group"><div class="tabular"><fieldset class="module ${cls}"><h2 class="inline-heading">${name}</h2></fieldset></div></div>`;
+const form = (inner) => `<div id="content-main"><form>${inner}</form></div><span id="pulse-i18n" data-tab-general="Main" data-tab-errors="Errors"></span>`;
+const tabState = (window) =>
+  [...window.document.querySelectorAll(".pa-tab")].map((t) => `${t.textContent}:${t.getAttribute("aria-selected")}`);
+
+test("fieldsets and inlines with the tab class become tabs", async () => {
+  const window = await setup(form(fieldset(null) + fieldset("Plan") + fieldset("Other", "") + stacked("Items") + tabular("Notes")));
+  assert.deepEqual(tabState(window), ["Main:true", "Plan:false", "Items:false", "Notes:false"]);
+  const panels = [...window.document.querySelectorAll(".pa-tabpanel")];
+  assert.equal(panels.length, 4);
+  assert.equal(panels[0].getAttribute("aria-labelledby"), "pa-tab-1");
+  assert.equal(panels[2].id, "items-group");
+  assert.equal(window.document.querySelector(".pa-tab").getAttribute("aria-controls"), panels[0].id);
+  assert.deepEqual(panels.map((p) => p.classList.contains("pa-tab-hidden")), [false, true, true, true]);
+  // The untabbed fieldset stays visible and outside the tabs.
+  const other = [...window.document.querySelectorAll("form > fieldset")].find((f) => f.textContent.startsWith("Other"));
+  assert.equal(other.classList.contains("pa-tabpanel"), false);
+
+  const tabs = [...window.document.querySelectorAll(".pa-tab")];
+  tabs[1].click();
+  assert.deepEqual(tabState(window).map((s) => s.endsWith("true")), [false, true, false, false]);
+  assert.equal(window.location.hash, "#tab-2");
+  tabs[1].focus();
+  key(window, tabs[1], "ArrowRight");
+  assert.equal(window.document.activeElement, tabs[2]);
+  key(window, tabs[2], "End");
+  assert.equal(window.document.activeElement, tabs[3]);
+  key(window, tabs[3], "ArrowRight");
+  assert.equal(window.document.activeElement, tabs[0]);
+  key(window, tabs[0], "ArrowLeft");
+  assert.equal(window.document.activeElement, tabs[3]);
+  key(window, tabs[3], "Home");
+  assert.equal(window.document.activeElement, tabs[0]);
+  assert.equal(key(window, tabs[0], "a").defaultPrevented, false);
+  window.document.activeElement.blur();
+  assert.equal(key(window, window.document.querySelector(".pa-tabs"), "ArrowRight").defaultPrevented, false);
+  assert.equal(tabs[0].tabIndex, 0);
+  assert.equal(tabs[1].tabIndex, -1);
+});
+
+test("the tab with the first error opens, with an error count", async () => {
+  const errors = `<ul class="errorlist"><li>Required</li><li>Too long</li></ul>`;
+  const window = await setup(form(fieldset("A") + fieldset("B", "tab", errors)));
+  assert.deepEqual(tabState(window), ["A:false", "B2:true"]);
+  assert.equal(window.document.querySelector(".pa-tab-errors").getAttribute("aria-label"), "Errors: 2");
+});
+
+test("the URL hash picks the starting tab", async () => {
+  const before = (window) => window.history.replaceState(null, "", "#tab-2");
+  const window = await setup(form(fieldset("A") + fieldset("B")), { before });
+  assert.deepEqual(tabState(window), ["A:false", "B:true"]);
+  const out = await setup(form(fieldset("A") + fieldset("B")), { before: (w) => w.history.replaceState(null, "", "#tab-9") });
+  assert.deepEqual(tabState(out), ["A:true", "B:false"]);
+});
+
+test("pulse_tabs turns every fieldset and inline into a tab", async () => {
+  const window = await setup(
+    form(`<span hidden data-pulse-tabs-all></span>` + fieldset("A", "") + fieldset(null, "") + tabular("Notes", ""))
+      .replace(`<span id="pulse-i18n" data-tab-general="Main" data-tab-errors="Errors"></span>`, "")
+  );
+  assert.deepEqual(tabState(window), ["A:true", "General:false", "Notes:false"]);
+  assert.equal(window.document.querySelector(".pa-tab-errors"), null);
+});
+
+test("one tab or no form leaves the page alone", async () => {
+  const one = await setup(form(fieldset("A") + fieldset("B", "")));
+  assert.equal(one.document.querySelector(".pa-tabs"), null);
+  const none = await setup(`<p>no form</p>`);
+  assert.equal(none.document.querySelector(".pa-tabs"), null);
+});

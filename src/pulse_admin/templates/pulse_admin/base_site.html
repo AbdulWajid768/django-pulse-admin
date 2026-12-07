@@ -84,7 +84,7 @@
 
 {% block footer %}{% pulse_config as pulse %}
   {{ block.super }}
-  <span id="pulse-i18n" hidden data-density-compact="{% translate 'Compact rows' %}" data-density-comfortable="{% translate 'Comfortable rows' %}"{% if pulse.prefetch_root and not is_popup %} data-prefetch-root="{{ pulse.prefetch_root }}"{% endif %}{% if pulse.modals and not is_popup %} data-related-modals data-close="{% translate 'Close' %}"{% endif %}></span>
+  <span id="pulse-i18n" hidden data-density-compact="{% translate 'Compact rows' %}" data-density-comfortable="{% translate 'Comfortable rows' %}" data-tab-general="{% translate 'General' %}" data-tab-errors="{% translate 'Errors' %}"{% if pulse.prefetch_root and not is_popup %} data-prefetch-root="{{ pulse.prefetch_root }}"{% endif %}{% if pulse.modals and not is_popup %} data-related-modals data-close="{% translate 'Close' %}"{% endif %}></span>
   {% if has_permission and pulse.palette %}
     {% pulse_palette_items available_apps as palette_items %}
     {{ palette_items|json_script:"pulse-palette-data" }}

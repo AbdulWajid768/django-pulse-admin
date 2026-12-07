@@ -23,6 +23,12 @@ class CustomerAdmin(PulseModelAdmin):
     list_filter = ["plan", "is_active", "country"]
     search_fields = ["name", "email"]
     date_hierarchy = "created_at"
+    # Each fieldset with the "tab" class becomes a tab.
+    fieldsets = [
+        ("Profile", {"fields": ["name", "email", "country"], "classes": ["tab"]}),
+        ("Plan", {"fields": ["plan", "is_active"], "classes": ["tab"]}),
+        ("Dates", {"fields": ["created_at"], "classes": ["tab"]}),
+    ]
 
 
 @admin.register(Product)

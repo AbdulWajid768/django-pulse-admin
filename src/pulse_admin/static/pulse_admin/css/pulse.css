@@ -4390,6 +4390,63 @@ html:not([dir="rtl"]) .pulse .clockbox {
   gap: var(--pa-1);
 }
 
+/* -------------------------------------------------------------- form tabs */
+/* Fieldsets and inlines shown as tabs (pulse.js). */
+.pulse .pa-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 var(--pa-4);
+  padding: 3px;
+  border: 0.5px solid var(--pa-border);
+  border-radius: var(--pa-radius);
+  background: var(--pa-fill);
+}
+
+.pulse .pa-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pa-2);
+  min-height: var(--pa-control-sm);
+  margin: 0;
+  padding: 0 var(--pa-3);
+  border: 0;
+  border-radius: var(--pa-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--pa-text-2);
+  font: 500 var(--pa-text-md)/1 var(--pa-font);
+  cursor: pointer;
+}
+
+.pulse .pa-tab:hover {
+  background: var(--pa-fill);
+  color: var(--pa-text);
+}
+
+.pulse .pa-tab[aria-selected="true"] {
+  background: var(--pa-surface);
+  box-shadow: var(--pa-shadow-btn);
+  color: var(--pa-text);
+}
+
+.pulse .pa-tab-errors {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--pa-bad-solid);
+  color: #fff;
+  font-size: var(--pa-text-xs);
+  font-weight: 600;
+}
+
+.pulse .pa-tab-hidden { display: none !important; }
+
 /* ------------------------------------------------- related-object dialog */
 /* "Add", "change" and lookup popups shown in the page (pulse.js). */
 .pa-modal {
