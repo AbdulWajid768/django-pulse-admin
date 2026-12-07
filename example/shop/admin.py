@@ -12,6 +12,7 @@ from pulse_admin.dashboard import (
     TeamWidget,
     TrendWidget,
 )
+from pulse_admin.filters import DateRangeFilter, NumericRangeFilter
 from pulse_admin.options import PulseModelAdmin
 
 from .models import Customer, Order, Product, Ticket
@@ -41,7 +42,12 @@ class ProductAdmin(PulseModelAdmin):
 @admin.register(Order)
 class OrderAdmin(PulseModelAdmin):
     list_display = ["reference", "customer", "product", "quantity", "total", "status", "created_at"]
-    list_filter = ["status", "created_at"]
+    list_filter = [
+        "status",
+        ("created_at", DateRangeFilter),
+        ("total", NumericRangeFilter),
+        "product",
+    ]
     search_fields = ["reference", "customer__name"]
     list_select_related = ["customer", "product"]
     autocomplete_fields = ["customer"]

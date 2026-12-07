@@ -844,3 +844,35 @@ test("one tab or no form leaves the page alone", async () => {
   const none = await setup(`<p>no form</p>`);
   assert.equal(none.document.querySelector(".pa-tabs"), null);
 });
+
+// ---------------------------------------------------------------- filters
+
+test("long filters get a search box; short ones don't", async () => {
+  const items = (n) => ["All", ...Array.from({ length: n }, (_, i) => `Item ${i + 1}`)].map((t) => `<li><a href="#">${t}</a></li>`).join("");
+  const window = await setup(`<div id="changelist-filter">
+    <details data-filter-title="product"><summary>By product</summary><ul>${items(11)}</ul></details>
+    <details data-filter-title="status"><summary>By status</summary><ul>${items(3)}</ul></details>
+    <details><summary>Range</summary></details></div>
+    <span id="pulse-i18n" data-filter-search="Find…"></span>`);
+  const boxes = window.document.querySelectorAll(".pa-filter-search");
+  assert.equal(boxes.length, 1);
+  const box = boxes[0];
+  assert.equal(box.getAttribute("aria-label"), "Find… product");
+  box.value = "item 1";
+  box.dispatchEvent(new window.Event("input"));
+  const shown = [...window.document.querySelectorAll("details[data-filter-title=product] li")].filter((li) => !li.hidden).map((li) => li.textContent);
+  assert.deepEqual(shown, ["All", "Item 1", "Item 10", "Item 11"]);
+  box.value = "";
+  box.dispatchEvent(new window.Event("input"));
+  assert.equal(window.document.querySelectorAll("li[hidden]").length, 0);
+  const plain = await setup(`<div id="changelist-filter"><details><summary>x</summary><ul>${items(12)}</ul></details></div>`);
+  assert.equal(plain.document.querySelector(".pa-filter-search").getAttribute("aria-label"), "Search… ");
+});
+
+test("range filters leave empty ends out of the URL", async () => {
+  const window = await setup(`<div id="changelist-filter"><form data-pulse-range>
+    <input type="hidden" name="status" value=""><input name="total__gte" value="5"><input name="total__lte" value=""></form></div>`);
+  const form = window.document.querySelector("form");
+  form.dispatchEvent(new window.Event("submit"));
+  assert.deepEqual([...form.querySelectorAll("input")].map((i) => i.disabled), [false, false, true]);
+});

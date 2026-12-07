@@ -1,0 +1,18 @@
+{% load i18n %}{% with choice=choices.0 %}
+<details data-filter-title="{{ title }}" open>
+  <summary>
+    {% blocktranslate with filter_title=title %} By {{ filter_title }} {% endblocktranslate %}
+  </summary>
+  <form method="get" class="pa-range-filter" data-pulse-range>
+    {% for name, value in choice.keep %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <label><span>{% translate 'From' %}</span>
+      <input type="{{ choice.input_type }}" name="{{ choice.gte_name }}" value="{{ choice.gte }}"{% if choice.input_type == "number" %} step="any"{% endif %}></label>
+    <label><span>{% translate 'To' %}</span>
+      <input type="{{ choice.input_type }}" name="{{ choice.lte_name }}" value="{{ choice.lte }}"{% if choice.input_type == "number" %} step="any"{% endif %}></label>
+    <div class="pa-range-actions">
+      <button type="submit" class="button pa-button-sm">{% translate 'Apply' %}</button>
+      {% if choice.selected %}<a href="{{ choice.query_string|iriencode }}">{% translate 'Clear' %}</a>{% endif %}
+    </div>
+  </form>
+</details>
+{% endwith %}

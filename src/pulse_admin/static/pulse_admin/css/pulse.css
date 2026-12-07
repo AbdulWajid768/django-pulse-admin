@@ -3031,6 +3031,58 @@ html:not([dir="rtl"]) .pulse .clockbox {
   border: 0;
 }
 
+/* Search box for long filters, and the range filters (pulse.js / filters.py). */
+.pulse #changelist-filter .pa-filter-search {
+  display: block;
+  width: calc(100% - 2 * var(--pa-3));
+  height: var(--pa-control-sm);
+  margin: var(--pa-1) var(--pa-3) var(--pa-2);
+  font-size: var(--pa-text-sm);
+}
+
+.pulse #changelist-filter .pa-range-filter {
+  display: grid;
+  gap: var(--pa-2);
+  padding: var(--pa-1) var(--pa-4) var(--pa-3);
+}
+
+.pulse #changelist-filter .pa-range-filter label {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--pa-2);
+  margin: 0;
+  color: var(--pa-muted);
+  font-size: var(--pa-text-sm);
+  font-weight: 400;
+}
+
+.pulse #changelist-filter .pa-range-filter input {
+  width: 100%;
+  min-width: 0;
+  height: var(--pa-control-sm);
+  font-size: var(--pa-text-sm);
+}
+
+.pulse #changelist-filter .pa-range-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--pa-3);
+}
+
+.pulse #changelist-filter .pa-range-actions a:link,
+.pulse #changelist-filter .pa-range-actions a:visited {
+  display: inline;
+  padding: 0;
+  color: var(--pa-link);
+  font-size: var(--pa-text-sm);
+}
+
+.pulse #changelist-filter .pa-range-actions a:hover {
+  background: none;
+  text-decoration: underline;
+}
+
 .pulse #changelist-filter li {
   margin: 0;
   padding: 0;

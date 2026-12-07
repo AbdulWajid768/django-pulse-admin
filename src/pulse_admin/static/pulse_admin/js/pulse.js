@@ -551,6 +551,40 @@
     );
   }
 
+  // ------------------------------------------------------------ filters
+  // A filter with many choices gets a search box that narrows its list.
+  // Range filters leave empty ends out of the URL.
+  function initFilters() {
+    const panel = document.getElementById("changelist-filter");
+    if (!panel) return;
+    const strings = (document.getElementById("pulse-i18n") || { dataset: {} }).dataset;
+    panel.querySelectorAll("details").forEach((details) => {
+      const list = details.querySelector("ul");
+      const items = list ? list.querySelectorAll("li") : [];
+      if (items.length <= 10) return;
+      const input = el("input", "pa-filter-search");
+      input.type = "search";
+      input.placeholder = strings.filterSearch || "Search…";
+      input.setAttribute("aria-label", (strings.filterSearch || "Search…") + " " + (details.dataset.filterTitle || ""));
+      list.parentNode.insertBefore(input, list);
+      input.addEventListener("input", () => {
+        const needle = input.value.trim().toLowerCase();
+        items.forEach((item, index) => {
+          // The first choice is "All": always keep it.
+          const hit = index === 0 || item.textContent.toLowerCase().indexOf(needle) !== -1;
+          item.hidden = Boolean(needle) && !hit;
+        });
+      });
+    });
+    panel.querySelectorAll("form[data-pulse-range]").forEach((form) => {
+      form.addEventListener("submit", () => {
+        form.querySelectorAll("input:not([type=hidden])").forEach((input) => {
+          if (!input.value) input.disabled = true;
+        });
+      });
+    });
+  }
+
   // ---------------------------------------------------------- form tabs
   // Fieldsets with the "tab" class, inlines with classes = ["tab"], or every
   // fieldset and inline when the ModelAdmin sets pulse_tabs = True, become
@@ -760,6 +794,7 @@
     initPickers();
     initModals();
     initTabs();
+    initFilters();
   }
 
   if (document.readyState === "loading") {

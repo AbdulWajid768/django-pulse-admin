@@ -166,6 +166,8 @@ def pulse_filter_chips(cl):
         selected = [str(c["display"]) for c in spec.choices(cl) if c.get("selected")]
         if not selected:
             selected = [", ".join(map(str, _as_list(active[p]))) for p in params]
+        if not "".join(selected):
+            continue  # only empty values, e.g. a blank range filter end
         chips.append(
             {
                 "title": capfirst(str(spec.title)),
