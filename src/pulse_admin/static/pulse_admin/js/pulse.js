@@ -58,9 +58,10 @@
     return node;
   }
 
-  // A short message in the corner, read out by screen readers. kind is
-  // "success", "error", "warning" or "info".
-  function notify(text, kind) {
+  // A short message in the corner, read out by screen readers. content is
+  // text or nodes; kind is "success", "error", "warning" or "info". It goes
+  // after a few seconds, but not while hovered or focused.
+  function toastRegion() {
     let region = document.getElementById("pa-toasts");
     if (!region) {
       region = el("div", "pa-toasts");
@@ -69,10 +70,50 @@
       region.setAttribute("aria-live", "polite");
       document.body.appendChild(region);
     }
-    const toast = el("div", "pa-toast pa-toast-" + (kind || "info"), text);
-    region.appendChild(toast);
-    window.setTimeout(() => toast.remove(), kind === "error" ? 8000 : 4000);
+    return region;
+  }
+
+  function notify(content, kind) {
+    const strings = (document.getElementById("pulse-i18n") || { dataset: {} }).dataset;
+    const toast = el("div", "pa-toast pa-toast-" + (kind || "info"));
+    const text = el("div", "pa-toast-text");
+    if (typeof content === "string") text.textContent = content;
+    else text.append(...content);
+    const close = el("button", "pa-toast-close");
+    close.type = "button";
+    close.setAttribute("aria-label", strings.dismiss || "Dismiss");
+    close.appendChild(iconNode("x"));
+    toast.append(text, close);
+    toastRegion().appendChild(toast);
+    const life = kind === "error" ? 10000 : 6000;
+    let timer = window.setTimeout(() => toast.remove(), life);
+    const hold = () => window.clearTimeout(timer);
+    const resume = () => {
+      if (toast.matches(":hover") || toast.contains(document.activeElement)) return;
+      timer = window.setTimeout(() => toast.remove(), life / 2);
+    };
+    toast.addEventListener("mouseenter", hold);
+    toast.addEventListener("focusin", hold);
+    toast.addEventListener("mouseleave", resume);
+    toast.addEventListener("focusout", resume);
+    close.addEventListener("click", () => toast.remove());
     return toast;
+  }
+
+  // Django's success and info messages become toasts; warnings and errors
+  // stay in the page, where they can't be missed.
+  function initToasts() {
+    const strings = (document.getElementById("pulse-i18n") || { dataset: {} }).dataset;
+    const list = document.querySelector("ul.messagelist");
+    if (!list || !("toasts" in strings)) return;
+    const items = Array.from(list.querySelectorAll("li.success, li.info"));
+    if (!items.length) return;
+    toastRegion(); // the live region exists before anything is put in it
+    items.forEach((item) => item.remove());
+    if (!list.querySelector("li")) list.remove();
+    window.setTimeout(() => {
+      items.forEach((item) => notify(Array.from(item.childNodes), item.classList.contains("success") ? "success" : "info"));
+    }, 120);
   }
 
   function iconNode(name) {
@@ -80,6 +121,11 @@
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
     const use = document.createElementNS(ns, "use");
     use.setAttribute("href", "#pa-i-" + (name || "table"));
     svg.appendChild(use);
@@ -270,28 +316,165 @@
 
   /* ---------------------------------------------------------- shortcuts */
 
+  // Ctrl/Cmd+K, plus (when KEYBOARD_SHORTCUTS is on) Ctrl/Cmd+S and
+  // Ctrl/Cmd+Enter on forms and single keys: / ? n j k x [ ] and "g h".
+  // Single keys can be turned off per browser in the "?" panel (WCAG 2.1.4).
   function initShortcuts(palette) {
+    const strings = (document.getElementById("pulse-i18n") || { dataset: {} }).dataset;
+    const enabled = "shortcuts" in strings;
+    const singleKeys = () => enabled && store.get("shortcuts") !== "off";
+    const dialog = document.getElementById("pulse-shortcuts");
+    if (dialog) {
+      const box = dialog.querySelector("[data-pulse-single-keys]");
+      const list = dialog.querySelector("[data-pulse-single-keys-list]");
+      const sync = () => {
+        box.checked = singleKeys();
+        list.classList.toggle("pa-off", !box.checked);
+      };
+      box.addEventListener("change", () => {
+        store.set("shortcuts", box.checked ? "on" : "off");
+        sync();
+      });
+      dialog.querySelectorAll("[data-pulse-modkey]").forEach((kbd) => (kbd.textContent = isMac ? "⌘" : "Ctrl"));
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog && event.detail !== 0) dialog.close();
+      });
+      dialog.pulseOpen = () => {
+        sync();
+        if (!dialog.open) dialog.showModal();
+      };
+      document.querySelectorAll("[data-pulse-shortcuts-open]").forEach((button) =>
+        button.addEventListener("click", () => {
+          const menu = button.closest("details");
+          if (menu) menu.removeAttribute("open");
+          dialog.pulseOpen();
+        })
+      );
+    }
+
+    const click = (selector) => {
+      const target = document.querySelector(selector);
+      if (target) target.click();
+      return Boolean(target);
+    };
+    let row = -1;
+    let pendingG = 0;
+    const rows = () => Array.from(document.querySelectorAll("#result_list tbody tr"));
+    const focusRow = (step) => {
+      const list = rows();
+      if (!list.length) return false;
+      row = Math.min(Math.max(row + step, 0), list.length - 1);
+      list.forEach((tr, i) => tr.classList.toggle("pa-row-focus", i === row));
+      const link = list[row].querySelector("th a, td a") || list[row].querySelector("input, a");
+      if (link) link.focus();
+      list[row].scrollIntoView({ block: "nearest" });
+      return true;
+    };
+
     document.addEventListener("keydown", (event) => {
       const key = event.key.toLowerCase();
-      if ((event.metaKey || event.ctrlKey) && key === "k") {
+      const mod = event.metaKey || event.ctrlKey;
+      if (mod && key === "k") {
         if (palette) {
           event.preventDefault();
           palette.open();
         }
         return;
       }
-      if (event.key === "/" && !isTyping(event.target) && !event.metaKey && !event.ctrlKey) {
+      if (!enabled || event.altKey) return;
+      if (mod && (key === "s" || key === "enter")) {
+        const name = key === "s" ? "_continue" : "_save";
+        const button = document.querySelector('#content-main form input[type=submit][name="' + name + '"]');
+        if (button) {
+          event.preventDefault();
+          button.click();
+        }
+        return;
+      }
+      if (mod || !singleKeys() || isTyping(event.target) || event.defaultPrevented) return;
+      if (document.querySelector("dialog[open]") && event.key !== "?") return;
+      let handled = true;
+      if (pendingG && key === "h") {
+        const home = document.querySelector("#nav-sidebar .pa-side-home, #site-name a");
+        if (home) window.location.href = home.href;
+      } else if (event.key === "/") {
         const searchbar = document.getElementById("searchbar");
         if (searchbar) {
-          event.preventDefault();
           searchbar.focus();
           searchbar.select();
-        } else if (palette) {
-          event.preventDefault();
-          palette.open();
-        }
+        } else if (palette) palette.open();
+        else handled = false;
+      } else if (event.key === "?") {
+        if (dialog) dialog.pulseOpen();
+        else handled = false;
+      } else if (key === "g") {
+        window.clearTimeout(pendingG);
+        pendingG = window.setTimeout(() => (pendingG = 0), 1200);
+        return;
+      } else if (key === "n") handled = click(".object-tools a.addlink");
+      else if (key === "j") handled = focusRow(1);
+      else if (key === "k") handled = focusRow(-1);
+      else if (key === "x") {
+        const tr = rows()[row];
+        const box = tr && tr.querySelector("input.action-select");
+        if (box) box.click();
+        handled = Boolean(box);
+      } else if (event.key === "[") handled = click(".paginator a[rel=prev]");
+      else if (event.key === "]") handled = click(".paginator a[rel=next]");
+      else handled = false;
+      if (pendingG) {
+        window.clearTimeout(pendingG);
+        pendingG = 0;
       }
+      if (handled) event.preventDefault();
     });
+  }
+
+  // ---------------------------------------------------- conditional fields
+  // pulse_conditional_fields on the ModelAdmin: {"field": {"other": [values]}}
+  // shows "field" only while every "other" field holds one of its values.
+  // Hiding is cosmetic: validate on the server too. A field with an error
+  // stays visible.
+  function initConditions() {
+    const data = document.getElementById("pulse-conditions");
+    if (!data) return;
+    let rules;
+    try {
+      rules = JSON.parse(data.textContent);
+    } catch (e) {
+      return;
+    }
+    const form = data.closest("form") || document;
+    const valuesOf = (name) => {
+      const inputs = Array.from(form.querySelectorAll('[name="' + name + '"]'));
+      if (!inputs.length) return null; // read-only or not in the form
+      const values = [];
+      inputs.forEach((input) => {
+        if (input.type === "checkbox") {
+          if (inputs.length === 1) values.push(input.checked ? "true" : "false");
+          else if (input.checked) values.push(input.value);
+        } else if (input.type === "radio") {
+          if (input.checked) values.push(input.value);
+        } else if (input.tagName === "SELECT" && input.multiple) {
+          Array.from(input.selectedOptions).forEach((option) => values.push(option.value));
+        } else values.push(input.value);
+      });
+      return values.length ? values : [""];
+    };
+    const update = () => {
+      Object.keys(rules).forEach((target) => {
+        const show = Object.keys(rules[target]).every((source) => {
+          const values = valuesOf(source);
+          return values === null || values.some((value) => rules[target][source].indexOf(value) !== -1);
+        });
+        const boxes = form.querySelectorAll(".fieldBox.field-" + target);
+        const rows = boxes.length ? boxes : form.querySelectorAll(".form-row.field-" + target);
+        rows.forEach((row) => row.classList.toggle("pa-col-hidden", !show && !row.classList.contains("errors")));
+      });
+    };
+    form.addEventListener("change", update);
+    form.addEventListener("input", update);
+    update();
   }
 
   /* ------------------------------------------------------------ sidebar */
@@ -1083,6 +1266,8 @@
     initColumns();
     initSortableList();
     initSortableInlines();
+    initConditions();
+    initToasts();
   }
 
   if (document.readyState === "loading") {

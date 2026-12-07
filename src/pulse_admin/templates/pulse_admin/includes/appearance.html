@@ -1,0 +1,46 @@
+{% load i18n pulse_admin %}{% pulse_config as pulse %}
+<dialog class="pa-sheet" id="pulse-appearance" aria-labelledby="pulse-appearance-title"
+        data-site-accent="{{ pulse.brand_color|default:'' }}" data-site-radius="{{ pulse.radius }}" data-site-text="{{ pulse.text_size }}">
+  <form method="dialog" class="pa-sheet-box">
+    <header class="pa-sheet-head">
+      <h2 id="pulse-appearance-title">{% translate 'Appearance' %}</h2>
+      <button type="submit" class="pa-icon-button" aria-label="{% translate 'Close' %}">{% pulse_icon "x" 16 %}</button>
+    </header>
+    <p class="pa-muted pa-sheet-note">{% translate 'Only for you, saved in this browser.' %}</p>
+    <fieldset class="pa-sheet-group">
+      <legend>{% translate 'Accent colour' %}</legend>
+      <div class="pa-swatches">
+        <label class="pa-swatch pa-swatch-default" title="{% translate 'Site default' %}"><input type="radio" name="accent" value=""><span class="pa-swatch-dot" aria-hidden="true"></span><span class="visually-hidden">{% translate 'Site default' %}</span></label>
+        {% for name, hex in pulse.themes %}<label class="pa-swatch" title="{{ name|capfirst }}"><input type="radio" name="accent" value="{{ hex }}"><span class="pa-swatch-dot" data-color="{{ hex }}" aria-hidden="true"></span><span class="visually-hidden">{{ name|capfirst }}</span></label>{% endfor %}
+        <label class="pa-swatch pa-swatch-custom" title="{% translate 'Custom colour' %}"><input type="radio" name="accent" value="custom"><input type="color" name="custom" value="#7c3aed" aria-label="{% translate 'Custom colour' %}"></label>
+      </div>
+    </fieldset>
+    <fieldset class="pa-sheet-group">
+      <legend>{% translate 'Corners' %}</legend>
+      <div class="pa-segmented">
+        <label><input type="radio" name="radius" value="sharp"> {% translate 'Sharp' %}</label>
+        <label><input type="radio" name="radius" value="default"> {% translate 'Default' %}</label>
+        <label><input type="radio" name="radius" value="round"> {% translate 'Round' %}</label>
+      </div>
+    </fieldset>
+    <fieldset class="pa-sheet-group">
+      <legend>{% translate 'Text size' %}</legend>
+      <div class="pa-segmented">
+        <label><input type="radio" name="text" value="default"> {% translate 'Default' %}</label>
+        <label><input type="radio" name="text" value="large"> {% translate 'Large' %}</label>
+      </div>
+    </fieldset>
+    {% if user.is_superuser %}
+    <details class="pa-sheet-group">
+      <summary>{% translate 'Use for everyone' %}</summary>
+      <p class="pa-muted pa-sheet-note">{% translate 'Add these to PULSE_ADMIN in your settings:' %}</p>
+      <textarea readonly rows="3" class="pa-code" data-pulse-appearance-settings aria-label="{% translate 'Settings' %}"></textarea>
+      <button type="button" class="button pa-button-sm pa-button-secondary" data-pulse-appearance-copy data-copied="{% translate 'Copied' %}">{% translate 'Copy' %}</button>
+    </details>
+    {% endif %}
+    <div class="pa-sheet-actions">
+      <button type="button" class="button pa-button-secondary" data-pulse-appearance-reset>{% translate 'Reset' %}</button>
+      <button type="submit" class="button default">{% translate 'Done' %}</button>
+    </div>
+  </form>
+</dialog>

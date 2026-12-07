@@ -65,6 +65,7 @@ class Ticket(models.Model):
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="tickets")
     priority = models.CharField(max_length=10, choices=PRIORITY, default="normal")
     resolved = models.BooleanField(default=False)
+    resolution = models.TextField(blank=True, help_text="Shown once the ticket is resolved.")
     opened_at = models.DateTimeField()
 
     def __str__(self):

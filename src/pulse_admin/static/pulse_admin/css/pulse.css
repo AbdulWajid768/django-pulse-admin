@@ -63,6 +63,48 @@ body.pulse.pa-theme-graphite {
   --pa-link-hover: light-dark(#00418a, #9ccdff);
 }
 
+/* RADIUS and TEXT_SIZE settings (body classes), and each user's own choice
+   from the Appearance panel (attributes on <html>, which win). */
+body.pulse.pa-radius-sharp,
+html[data-pa-radius="sharp"] body.pulse {
+  --pa-radius-lg: 6px;
+  --pa-radius: 5px;
+  --pa-radius-sm: 4px;
+  --pa-radius-xs: 3px;
+}
+
+html[data-pa-radius="default"] body.pulse {
+  --pa-radius-lg: 14px;
+  --pa-radius: 10px;
+  --pa-radius-sm: 7px;
+  --pa-radius-xs: 5px;
+}
+
+body.pulse.pa-radius-round,
+html[data-pa-radius="round"] body.pulse {
+  --pa-radius-lg: 20px;
+  --pa-radius: 14px;
+  --pa-radius-sm: 10px;
+  --pa-radius-xs: 7px;
+}
+
+body.pulse.pa-text-large,
+html[data-pa-text="large"] body.pulse {
+  --pa-text-xs: 0.75rem;
+  --pa-text-sm: 0.8125rem;
+  --pa-text-md: 0.875rem;
+  --pa-text-base: 0.9375rem;
+  --pa-text-lg: 1.0625rem;
+}
+
+html[data-pa-text="default"] body.pulse {
+  --pa-text-xs: 0.6875rem;
+  --pa-text-sm: 0.75rem;
+  --pa-text-md: 0.8125rem;
+  --pa-text-base: 0.875rem;
+  --pa-text-lg: 1rem;
+}
+
 /* ------------------------------------------------------------------ tokens */
 
 :root,
@@ -3546,7 +3588,6 @@ html:not([dir="rtl"]) .pulse .clockbox {
 .pulse .pa-drag svg {
   width: 16px;
   height: 16px;
-  fill: currentColor;
 }
 
 .pulse .pa-drag:hover,
@@ -3563,9 +3604,10 @@ html:not([dir="rtl"]) .pulse .clockbox {
 }
 
 /* Toasts */
+/* Top right, under the header: the bottom belongs to the sticky save bar. */
 .pa-toasts {
   position: fixed;
-  inset-block-end: var(--pa-4);
+  inset-block-start: calc(var(--pa-header-h) + var(--pa-3));
   inset-inline-end: var(--pa-4);
   z-index: 200;
   display: flex;
@@ -3576,8 +3618,11 @@ html:not([dir="rtl"]) .pulse .clockbox {
 }
 
 .pa-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pa-2);
   max-width: min(420px, calc(100vw - 2 * var(--pa-4)));
-  padding: var(--pa-2) var(--pa-4);
+  padding: var(--pa-2) var(--pa-1) var(--pa-2) var(--pa-4);
   border: 0.5px solid var(--pa-border-strong);
   border-inline-start: 3px solid var(--pa-info);
   border-radius: var(--pa-radius);
@@ -3591,12 +3636,41 @@ html:not([dir="rtl"]) .pulse .clockbox {
   animation: pa-toast-in 0.18s ease-out;
 }
 
+.pa-toast-text {
+  flex: 1;
+  padding-top: 2px;
+}
+
+.pulse .pa-toast-close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pa-radius-xs);
+  background: none;
+  color: var(--pa-muted);
+  cursor: pointer;
+}
+
+.pulse .pa-toast-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pulse .pa-toast-close:hover {
+  background: var(--pa-fill-2);
+  color: var(--pa-text);
+}
+
 .pa-toast-success { border-inline-start-color: var(--pa-good); }
 .pa-toast-warning { border-inline-start-color: var(--pa-warn); }
 .pa-toast-error { border-inline-start-color: var(--pa-bad); }
 
 @keyframes pa-toast-in {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(-6px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4757,6 +4831,234 @@ html:not([dir="rtl"]) .pulse .clockbox {
   width: 100%;
   border: 0;
   background: var(--pa-canvas);
+}
+
+/* ---------------------------------------------- sheets: shortcuts, appearance */
+
+.pa-sheet {
+  width: min(440px, calc(100vw - var(--pa-8)));
+  max-height: calc(100vh - 2 * var(--pa-8));
+  padding: 0;
+  border: 0.5px solid var(--pa-border-strong);
+  border-radius: var(--pa-radius-lg);
+  background: var(--pa-surface);
+  box-shadow: var(--pa-shadow-lg);
+  color: var(--pa-text);
+}
+
+.pa-sheet:not([open]) { display: none; }
+
+.pa-sheet::backdrop {
+  background: light-dark(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.45));
+}
+
+.pulse .pa-sheet-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pa-3);
+  margin: 0;
+  padding: var(--pa-2) var(--pa-5) var(--pa-5);
+}
+
+.pulse .pa-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 calc(-1 * var(--pa-3)) 0 0;
+}
+
+.pulse .pa-sheet-head h2 {
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: var(--pa-text);
+  font: 600 var(--pa-text-lg) / 1.3 var(--pa-font-display);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pulse .pa-sheet-sub,
+.pulse .pa-sheet-group legend,
+.pulse .pa-sheet-group summary {
+  margin: 0 0 var(--pa-2);
+  padding: 0;
+  background: none;
+  color: var(--pa-muted);
+  font: 600 var(--pa-text-sm) / 1.3 var(--pa-font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pulse .pa-sheet-group summary {
+  cursor: pointer;
+}
+
+.pulse .pa-sheet-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pulse .pa-sheet-note {
+  margin: 0;
+  font-size: var(--pa-text-sm);
+}
+
+.pulse .pa-sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pa-2);
+  margin-top: var(--pa-2);
+}
+
+.pulse .pa-shortcuts {
+  display: grid;
+  gap: var(--pa-1);
+  margin: 0;
+}
+
+.pulse .pa-shortcuts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pa-4);
+  min-height: 28px;
+}
+
+.pulse .pa-shortcuts dt {
+  display: flex;
+  gap: var(--pa-1);
+  order: 2;
+  margin: 0;
+  font-weight: 400;
+}
+
+.pulse .pa-shortcuts dd {
+  margin: 0;
+  color: var(--pa-text-2);
+  font-size: var(--pa-text-md);
+}
+
+.pulse .pa-shortcuts.pa-off {
+  opacity: 0.45;
+}
+
+.pulse .pa-check {
+  display: flex;
+  align-items: center;
+  gap: var(--pa-2);
+  color: var(--pa-text);
+  font-size: var(--pa-text-md);
+}
+
+.pulse .pa-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pa-2);
+}
+
+.pulse .pa-swatch {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.pulse .pa-swatch input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pulse .pa-swatch-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2);
+}
+
+/* "Site default": half the current accent, half the surface. */
+.pulse .pa-swatch-default .pa-swatch-dot {
+  background: linear-gradient(135deg, var(--pa-accent) 50%, var(--pa-surface-2) 50%);
+}
+
+.pulse .pa-swatch:has(input[type="radio"]:checked) {
+  box-shadow: 0 0 0 2px var(--pa-surface), 0 0 0 4px var(--pa-brand);
+}
+
+.pulse .pa-swatch:has(input[type="radio"]:focus-visible) {
+  outline: 2px solid var(--pa-brand-ring);
+  outline-offset: 4px;
+}
+
+.pulse .pa-swatch-custom input[type="color"] {
+  position: relative;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.pulse .pa-swatch-custom input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.pulse .pa-swatch-custom input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.pulse .pa-swatch-custom input[type="color"]::-moz-color-swatch { border: 0; border-radius: 50%; }
+
+.pulse .pa-segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--pa-radius-sm);
+  background: var(--pa-fill);
+}
+
+.pulse .pa-segmented label {
+  position: relative;
+  padding: 4px var(--pa-3);
+  border-radius: var(--pa-radius-xs);
+  color: var(--pa-text-2);
+  font-size: var(--pa-text-md);
+  cursor: pointer;
+}
+
+.pulse .pa-segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pulse .pa-segmented label:has(input:checked) {
+  background: var(--pa-surface);
+  box-shadow: var(--pa-shadow-btn), 0 0 0 0.5px var(--pa-border-strong);
+  color: var(--pa-text);
+  font-weight: 500;
+}
+
+.pulse .pa-segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--pa-brand-ring);
+}
+
+.pulse .pa-code {
+  width: 100%;
+  margin: 0 0 var(--pa-2);
+  font: var(--pa-text-sm) / 1.5 var(--pa-font-mono);
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+/* j / k row focus */
+.pulse #result_list tr.pa-row-focus td,
+.pulse #result_list tr.pa-row-focus th {
+  background: var(--pa-brand-soft);
 }
 
 /* ------------------------------------------------------------------ login */

@@ -60,6 +60,8 @@ class TicketAdmin(PulseModelAdmin):
     list_display = ["subject", "customer", "priority", "resolved", "opened_at"]
     list_filter = ["priority", "resolved"]
     search_fields = ["subject"]
+    # "Resolution" appears only while "Resolved" is ticked.
+    pulse_conditional_fields = {"resolution": {"resolved": True}}
 
     def pulse_badge(self, request):
         """Open tickets, shown next to "Tickets" in the sidebar."""

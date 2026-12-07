@@ -8,11 +8,12 @@
   {% if pulse.favicon %}<link rel="icon" href="{{ pulse.favicon }}">{% endif %}
   <link rel="stylesheet" href="{% static 'pulse_admin/css/pulse.min.css' %}?v={{ pulse.asset_version }}">
   {% if pulse.brand_color %}<style{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}>html:root{--pa-brand-user:{{ pulse.brand_color }};--pa-on-brand-user:{{ pulse.brand_on }}}</style>{% endif %}
+  {% if pulse.appearance %}{# Not deferred: applies the user's saved appearance before the first paint. #}<script src="{% static 'pulse_admin/js/appearance.js' %}?v={{ pulse.asset_version }}"{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}></script>{% endif %}
   <script src="{% static 'pulse_admin/js/pulse.js' %}?v={{ pulse.asset_version }}" defer{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}></script>
   {% block pulse_extrastyle %}{% endblock %}
 {% endblock %}
 
-{% block bodyclass %}{% pulse_config as pulse %}{{ block.super }} pulse pa-theme-{{ pulse.theme }}{% endblock %}
+{% block bodyclass %}{% pulse_config as pulse %}{{ block.super }} pulse pa-theme-{{ pulse.theme }}{% if pulse.radius != "default" %} pa-radius-{{ pulse.radius }}{% endif %}{% if pulse.text_size != "default" %} pa-text-{{ pulse.text_size }}{% endif %}{% endblock %}
 
 {% block branding %}{% pulse_config as pulse %}
 <div id="site-name" class="pa-brand">
@@ -79,6 +80,8 @@
             <noscript><button type="submit">{% translate 'Go' %}</button></noscript>
           </form>
         {% endif %}
+        {% if pulse.appearance %}<button type="button" role="menuitem" data-pulse-appearance-open>{% pulse_icon "settings" 16 %} {% translate 'Appearance' %}</button>{% endif %}
+        {% if pulse.shortcuts %}<button type="button" role="menuitem" data-pulse-shortcuts-open>{% pulse_icon "command" 16 %} {% translate 'Keyboard shortcuts' %}</button>{% endif %}
         {% if user.has_usable_password %}
           <a role="menuitem" href="{% url 'admin:password_change' %}">{% pulse_icon "key" 16 %} {% translate 'Change password' %}</a>
         {% endif %}
@@ -97,11 +100,13 @@
 
 {% block footer %}{% pulse_config as pulse %}
   {{ block.super }}
-  <span id="pulse-i18n" hidden data-density-compact="{% translate 'Compact rows' %}" data-density-comfortable="{% translate 'Comfortable rows' %}" data-tab-general="{% translate 'General' %}" data-filter-search="{% translate 'Search…' %}" data-tab-errors="{% translate 'Errors' %}" data-columns="{% translate 'Columns' %}" data-columns-reset="{% translate 'Show all' %}" data-move="{% translate 'Move' %}" data-order-saved="{% translate 'Order saved' %}" data-order-failed="{% translate 'The new order could not be saved' %}" data-user="{{ user.pk|default:'' }}"{% if pulse.prefetch_root and not is_popup %} data-prefetch-root="{{ pulse.prefetch_root }}"{% endif %}{% if pulse.modals and not is_popup %} data-related-modals data-close="{% translate 'Close' %}"{% endif %}></span>
+  <span id="pulse-i18n" hidden data-density-compact="{% translate 'Compact rows' %}" data-density-comfortable="{% translate 'Comfortable rows' %}" data-tab-general="{% translate 'General' %}" data-filter-search="{% translate 'Search…' %}" data-tab-errors="{% translate 'Errors' %}" data-columns="{% translate 'Columns' %}" data-columns-reset="{% translate 'Show all' %}" data-move="{% translate 'Move' %}" data-order-saved="{% translate 'Order saved' %}" data-order-failed="{% translate 'The new order could not be saved' %}" data-user="{{ user.pk|default:'' }}" data-dismiss="{% translate 'Dismiss' %}"{% if pulse.toasts %} data-toasts{% endif %}{% if pulse.shortcuts %} data-shortcuts{% endif %}{% if pulse.prefetch_root and not is_popup %} data-prefetch-root="{{ pulse.prefetch_root }}"{% endif %}{% if pulse.modals and not is_popup %} data-related-modals data-close="{% translate 'Close' %}"{% endif %}></span>
+  {% if has_permission %}{% pulse_icon_sprite %}{% endif %}
+  {% if has_permission and pulse.shortcuts %}{% include "pulse_admin/includes/shortcuts.html" %}{% endif %}
+  {% if has_permission and pulse.appearance %}{% include "pulse_admin/includes/appearance.html" %}{% endif %}
   {% if has_permission and pulse.palette %}
     {% pulse_palette_items available_apps as palette_items %}
     {{ palette_items|json_script:"pulse-palette-data" }}
-    {% pulse_icon_sprite %}
     <dialog class="pa-palette" id="pulse-palette" aria-label="{% translate 'Command palette' %}"
             data-search-url="{{ pulse.search_url|default:'' }}" data-min-length="{{ pulse.search_min_length }}">
       <div class="pa-palette-box">

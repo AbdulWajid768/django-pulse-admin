@@ -23,6 +23,13 @@ DEFAULTS: dict[str, Any] = {
     # None for the Pulse mark, "monogram" for the site's initial, or an image:
     # a static path, a root-relative path or an absolute URL.
     "LOGO": None,
+    # Corner rounding, one of RADII, and text size, one of TEXT_SIZES.
+    "RADIUS": "default",
+    "TEXT_SIZE": "default",
+    # An "Appearance" panel in the user menu: each user may pick their own
+    # accent colour, corners and text size (kept in their browser), and
+    # superusers can copy the result as settings.
+    "APPEARANCE_PANEL": True,
     "LOGO_DARK": None,  # optional image for dark mode
     # None for the Pulse mark, False for no favicon, or an image path/URL.
     "FAVICON": None,
@@ -85,6 +92,14 @@ DEFAULTS: dict[str, Any] = {
     # Forms: open "add", "change", "delete" and raw-id lookups for related
     # objects in an in-page dialog instead of a popup window.
     "RELATED_MODALS": True,
+    # Feedback and keyboard
+    # Show Django's success and info messages as toasts; warnings and errors
+    # stay in the page.
+    "TOAST_MESSAGES": True,
+    # Single-key shortcuts (/, ?, n, j, k, x, [, ], g h) and Ctrl/Cmd+S and
+    # Ctrl/Cmd+Enter on forms. Each user can also turn single-key shortcuts
+    # off from the "?" panel.
+    "KEYBOARD_SHORTCUTS": True,
     # Change list
     "SHOW_INSIGHTS": True,
     "CSV_EXPORT_MAX_ROWS": None,
@@ -92,6 +107,8 @@ DEFAULTS: dict[str, Any] = {
 
 BADGE_KINDS = ("danger", "warning", "success", "info", "neutral")
 THEMES = ("indigo", "ocean", "emerald", "graphite")
+RADII = ("sharp", "default", "round")
+TEXT_SIZES = ("default", "large")
 _HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
 
@@ -129,6 +146,16 @@ def theme() -> str:
     """Return the THEME setting if it names a preset, else the default."""
     value = get("THEME")
     return value if value in THEMES else DEFAULTS["THEME"]
+
+
+def radius() -> str:
+    value = get("RADIUS")
+    return value if value in RADII else "default"
+
+
+def text_size() -> str:
+    value = get("TEXT_SIZE")
+    return value if value in TEXT_SIZES else "default"
 
 
 def resolve(value: Any) -> Any:

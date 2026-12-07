@@ -1,0 +1,27 @@
+{% load i18n pulse_admin %}
+<dialog class="pa-sheet" id="pulse-shortcuts" aria-labelledby="pulse-shortcuts-title">
+  <form method="dialog" class="pa-sheet-box">
+    <header class="pa-sheet-head">
+      <h2 id="pulse-shortcuts-title">{% translate 'Keyboard shortcuts' %}</h2>
+      <button type="submit" class="pa-icon-button" aria-label="{% translate 'Close' %}">{% pulse_icon "x" 16 %}</button>
+    </header>
+    <dl class="pa-shortcuts">
+      <div><dt><kbd class="pa-kbd" data-pulse-modkey>Ctrl</kbd> <kbd class="pa-kbd">K</kbd></dt><dd>{% translate 'Open the command palette' %}</dd></div>
+      <div><dt><kbd class="pa-kbd" data-pulse-modkey>Ctrl</kbd> <kbd class="pa-kbd">S</kbd></dt><dd>{% translate 'Save and continue editing' %}</dd></div>
+      <div><dt><kbd class="pa-kbd" data-pulse-modkey>Ctrl</kbd> <kbd class="pa-kbd">↵</kbd></dt><dd>{% translate 'Save' %}</dd></div>
+      <div><dt><kbd class="pa-kbd">Esc</kbd></dt><dd>{% translate 'Close a dialog or menu' %}</dd></div>
+    </dl>
+    <h3 class="pa-sheet-sub">{% translate 'Single keys' %}</h3>
+    <dl class="pa-shortcuts" data-pulse-single-keys-list>
+      <div><dt><kbd class="pa-kbd">/</kbd></dt><dd>{% translate 'Search this list' %}</dd></div>
+      <div><dt><kbd class="pa-kbd">?</kbd></dt><dd>{% translate 'Show these shortcuts' %}</dd></div>
+      <div><dt><kbd class="pa-kbd">n</kbd></dt><dd>{% translate 'Add a new item' %}</dd></div>
+      <div><dt><kbd class="pa-kbd">j</kbd> <kbd class="pa-kbd">k</kbd></dt><dd>{% translate 'Next or previous row' %}</dd></div>
+      <div><dt><kbd class="pa-kbd">x</kbd></dt><dd>{% translate 'Select the row' %}</dd></div>
+      <div><dt><kbd class="pa-kbd">[</kbd> <kbd class="pa-kbd">]</kbd></dt><dd>{% translate 'Previous or next page' %}</dd></div>
+      <div><dt><kbd class="pa-kbd">g</kbd> <kbd class="pa-kbd">h</kbd></dt><dd>{% translate 'Go to the dashboard' %}</dd></div>
+    </dl>
+    <label class="pa-check"><input type="checkbox" data-pulse-single-keys checked> {% translate 'Use single-key shortcuts' %}</label>
+    <p class="pa-muted pa-sheet-note">{% translate 'Turn them off if they get in the way of a screen reader or speech input. Saved in this browser.' %}</p>
+  </form>
+</dialog>

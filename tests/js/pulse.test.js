@@ -12,6 +12,10 @@ const SCRIPT = fs.readFileSync(
   path.join(__dirname, "../../src/pulse_admin/static/pulse_admin/js/pulse.js"),
   "utf8"
 );
+const APPEARANCE = fs.readFileSync(
+  path.join(__dirname, "../../src/pulse_admin/static/pulse_admin/js/appearance.js"),
+  "utf8"
+);
 
 const PALETTE = `
   <button data-pulse-palette-open><kbd data-pulse-mod>Ctrl K</kbd></button>
@@ -46,13 +50,13 @@ const CHART = `
 const CHANGELIST = `
   <div id="toolbar"><form><div><input id="searchbar"></div></form></div>
   <div id="changelist"><div class="results"><table></table></div></div>
-  <span id="pulse-i18n" data-density-compact="Compact" data-density-comfortable="Comfortable"></span>`;
+  <span id="pulse-i18n" data-density-compact="Compact" data-density-comfortable="Comfortable" data-shortcuts></span>`;
 
 const MENU = `<details class="pa-user-menu" open><summary>me</summary><div class="pa-menu"><a href="#">x</a></div></details><p id="outside">outside</p>`;
 
 async function setup(
   body,
-  { storage = {}, fetchImpl, brokenStorage = false, platform = "Linux x86_64", before, url = "http://localhost/admin/" } = {}
+  { storage = {}, fetchImpl, brokenStorage = false, platform = "Linux x86_64", before, url = "http://localhost/admin/", script = SCRIPT } = {}
 ) {
   const virtualConsole = new VirtualConsole(); // swallow jsdom "not implemented" noise
   const navigations = []; // jsdom can't navigate; it reports each attempt instead
@@ -98,7 +102,7 @@ async function setup(
   };
   window.navigations = navigations;
   if (before) before(window);
-  window.eval(SCRIPT);
+  window.eval(script);
   return window;
 }
 
@@ -272,7 +276,7 @@ test("'/' focuses the change list search, else opens the palette", async () => {
   assert.equal(key(window, searchbar, "/").defaultPrevented, false);
   assert.equal(key(window, window.document.body, "/", { ctrlKey: true }).defaultPrevented, false);
 
-  const other = await setup(PALETTE);
+  const other = await setup(PALETTE + `<span id="pulse-i18n" data-shortcuts></span>`);
   key(other, other.document.body, "/");
   assert.equal(other.document.getElementById("pulse-palette").open, true);
 });
@@ -1073,4 +1077,319 @@ test("stacked inline rows get a handle in their heading", async () => {
   // Without inputs for the field (read-only inline), nothing happens.
   const readonly = await setup(`<span hidden data-pulse-sortable-inline="s" data-field="pos"></span><div id="s-group"><table><tbody><tr class="form-row"><td class="original"></td></tr></tbody></table></div>`);
   assert.equal(readonly.document.querySelector(".pa-drag"), null);
+});
+
+// ------------------------------------------------------- shortcuts, toasts
+
+const SHORTCUTS = `
+  <details class="pa-user-menu" open><summary>me</summary><div class="pa-menu"><button data-pulse-shortcuts-open>Keys</button></div></details>
+  <dialog id="pulse-shortcuts"><form method="dialog"><kbd data-pulse-modkey>Ctrl</kbd>
+    <dl data-pulse-single-keys-list></dl><input type="checkbox" data-pulse-single-keys checked></form></dialog>
+  <div class="object-tools"><a class="addlink" href="/admin/shop/order/add/">Add</a></div>
+  <form id="changelist-form"><table id="result_list"><tbody>
+    <tr><td><input type="checkbox" class="action-select"></td><th><a href="/o/1/">1</a></th></tr>
+    <tr><td><input type="checkbox" class="action-select"></td><th><a href="/o/2/">2</a></th></tr>
+  </tbody></table></form>
+  <nav class="paginator"><a rel="prev" href="?p=1">‹</a><a rel="next" href="?p=3">›</a></nav>
+  <nav id="nav-sidebar"><a class="pa-side-home" href="/admin/">Home</a></nav>
+  <span id="pulse-i18n" data-shortcuts></span>`;
+
+function clicks(window, selector) {
+  const seen = [];
+  window.document.querySelectorAll(selector).forEach((node) =>
+    node.addEventListener("click", (event) => {
+      event.preventDefault();
+      seen.push(node.getAttribute("href") || node.name || node.className);
+    })
+  );
+  return seen;
+}
+
+test("single-key shortcuts move around the change list", async () => {
+  const window = await setup(SHORTCUTS, { platform: "MacIntel", url: "http://localhost/admin/shop/order/" });
+  const doc = window.document;
+  const body = doc.body;
+  const seen = clicks(window, "a.addlink, a[rel]");
+  assert.equal(doc.querySelector("[data-pulse-modkey]").textContent, "⌘");
+  key(window, body, "n");
+  key(window, body, "]");
+  key(window, body, "[");
+  assert.deepEqual(seen, ["/admin/shop/order/add/", "?p=3", "?p=1"]);
+  key(window, body, "j");
+  assert.equal(doc.activeElement.getAttribute("href"), "/o/1/");
+  key(window, body, "j");
+  key(window, body, "j"); // stays on the last row
+  assert.equal(doc.activeElement.getAttribute("href"), "/o/2/");
+  assert.ok(doc.querySelectorAll("tr")[1].classList.contains("pa-row-focus"));
+  key(window, body, "x");
+  assert.equal(doc.querySelectorAll(".action-select")[1].checked, true);
+  key(window, body, "k");
+  assert.equal(doc.activeElement.getAttribute("href"), "/o/1/");
+  // g then h goes home; g then something else does nothing.
+  key(window, body, "g");
+  key(window, body, "q");
+  assert.equal(window.navigations.length, 0);
+  key(window, body, "g");
+  key(window, body, "g");
+  key(window, body, "h");
+  assert.equal(window.navigations.length, 1);
+  // Unknown keys, modified keys and keys in inputs are left alone.
+  assert.equal(key(window, body, "z").defaultPrevented, false);
+  assert.equal(key(window, body, "n", { altKey: true }).defaultPrevented, false);
+  assert.equal(key(window, doc.querySelector(".action-select"), "n").defaultPrevented, false);
+});
+
+test("'?' opens the shortcuts panel, where single keys can be turned off", async () => {
+  const window = await setup(SHORTCUTS);
+  const doc = window.document;
+  const dialog = doc.getElementById("pulse-shortcuts");
+  assert.equal(doc.querySelector("[data-pulse-modkey]").textContent, "Ctrl");
+  key(window, doc.body, "?");
+  assert.equal(dialog.open, true);
+  // While a dialog is open, other single keys do nothing.
+  const seen = clicks(window, "a.addlink");
+  key(window, doc.body, "n");
+  assert.deepEqual(seen, []);
+  const box = doc.querySelector("[data-pulse-single-keys]");
+  box.checked = false;
+  box.dispatchEvent(new window.Event("change"));
+  assert.equal(window.localStorage.getItem("pulse.shortcuts"), "off");
+  assert.ok(doc.querySelector("[data-pulse-single-keys-list]").classList.contains("pa-off"));
+  dialog.dispatchEvent(new window.MouseEvent("click", { detail: 1 })); // backdrop
+  assert.equal(dialog.open, false);
+  assert.equal(key(window, doc.body, "n").defaultPrevented, false);
+  assert.deepEqual(seen, []);
+  // The user menu button still opens the panel, and closes the menu.
+  doc.querySelector("[data-pulse-shortcuts-open]").click();
+  assert.equal(dialog.open, true);
+  assert.equal(doc.querySelector("details").open, false);
+  box.checked = true;
+  box.dispatchEvent(new window.Event("change"));
+  assert.equal(window.localStorage.getItem("pulse.shortcuts"), "on");
+});
+
+test("shortcuts stay off when the site turns them off", async () => {
+  const window = await setup(SHORTCUTS.replace(" data-shortcuts", ""));
+  const seen = clicks(window, "a.addlink");
+  key(window, window.document.body, "n");
+  key(window, window.document.body, "?");
+  assert.deepEqual(seen, []);
+  assert.equal(window.document.getElementById("pulse-shortcuts").open, false);
+});
+
+test("Ctrl+S saves and continues, Ctrl+Enter saves, even while typing", async () => {
+  const window = await setup(`<div id="content-main"><form><input id="name">
+    <input type="submit" name="_save"><input type="submit" name="_continue"></form></div>
+    <span id="pulse-i18n" data-shortcuts></span>`);
+  const seen = clicks(window, "input[type=submit]");
+  const input = window.document.getElementById("name");
+  assert.equal(key(window, input, "s", { ctrlKey: true }).defaultPrevented, true);
+  assert.equal(key(window, input, "Enter", { metaKey: true }).defaultPrevented, true);
+  assert.deepEqual(seen, ["_continue", "_save"]);
+  // No form: the browser keeps Ctrl+S.
+  const plain = await setup(`<span id="pulse-i18n" data-shortcuts></span>`);
+  assert.equal(key(plain, plain.document.body, "s", { ctrlKey: true }).defaultPrevented, false);
+  assert.equal(key(plain, plain.document.body, "?").defaultPrevented, false);
+  assert.equal(key(plain, plain.document.body, "j").defaultPrevented, false);
+  assert.equal(key(plain, plain.document.body, "x").defaultPrevented, false);
+});
+
+test("success and info messages become toasts; errors stay", async () => {
+  const window = await setup(`<ul class="messagelist">
+      <li class="success">Saved <a href="/o/1/">order</a>.</li><li class="info">FYI</li><li class="error">Broken</li></ul>
+    <span id="pulse-i18n" data-toasts data-dismiss="Close it"></span>`);
+  const doc = window.document;
+  assert.equal(doc.querySelectorAll(".messagelist li").length, 1);
+  assert.ok(doc.getElementById("pa-toasts")); // the live region comes first
+  await tick(150);
+  const toasts = doc.querySelectorAll(".pa-toast");
+  assert.equal(toasts.length, 2);
+  assert.ok(toasts[0].classList.contains("pa-toast-success"));
+  assert.equal(toasts[0].querySelector("a").getAttribute("href"), "/o/1/");
+  assert.ok(toasts[1].classList.contains("pa-toast-info"));
+  assert.equal(toasts[0].querySelector(".pa-toast-close").getAttribute("aria-label"), "Close it");
+  toasts[0].querySelector(".pa-toast-close").click();
+  assert.equal(doc.querySelectorAll(".pa-toast").length, 1);
+
+  const all = await setup(`<ul class="messagelist"><li class="success">Done</li></ul><span id="pulse-i18n" data-toasts></span>`);
+  assert.equal(all.document.querySelector(".messagelist"), null);
+  const off = await setup(`<ul class="messagelist"><li class="success">Done</li></ul><span id="pulse-i18n"></span>`);
+  assert.equal(off.document.querySelectorAll(".messagelist li").length, 1);
+  const none = await setup(`<ul class="messagelist"><li class="error">x</li></ul><span id="pulse-i18n" data-toasts></span>`);
+  assert.equal(none.document.getElementById("pa-toasts"), null);
+});
+
+test("toasts wait while hovered or focused", async () => {
+  const timers = [];
+  const window = await setup(`<span id="pulse-i18n" data-toasts></span><ul class="messagelist"><li class="success">Done</li></ul>`, {
+    before: (w) => {
+      const realSet = w.setTimeout.bind(w);
+      w.setTimeout = (fn, ms) => {
+        if (ms >= 1000) {
+          timers.push(fn);
+          return timers.length;
+        }
+        return realSet(fn, ms);
+      };
+      w.clearTimeout = (id) => (timers[id - 1] = null);
+    },
+  });
+  await tick(150);
+  const doc = window.document;
+  const toast = doc.querySelector(".pa-toast");
+  toast.dispatchEvent(new window.Event("mouseenter"));
+  assert.equal(timers[0], null); // cleared
+  // Focus inside: leaving with the mouse doesn't restart the clock.
+  toast.querySelector(".pa-toast-close").focus();
+  toast.dispatchEvent(new window.Event("mouseleave"));
+  assert.equal(timers.length, 1);
+  doc.activeElement.blur(); // focusout restarts it
+  assert.equal(timers.length, 2);
+  timers[1]();
+  assert.equal(doc.querySelector(".pa-toast"), null);
+});
+
+// ---------------------------------------------------- conditional fields
+
+const CONDITIONS = `<form id="f">
+  <script type="application/json" id="pulse-conditions">{"discount": {"plan": ["pro", "team"]}, "reason": {"active": ["false"]},
+    "notes": {"tags": ["a"]}, "extra": {"missing": ["x"]}, "kind_detail": {"kind": ["b"], "plan": ["team"]}, "boxed": {"plan": ["free"]},
+    "err": {"plan": ["nope"]}}</script>
+  <select name="plan"><option value="free" selected>Free</option><option value="pro">Pro</option><option value="team">Team</option></select>
+  <input type="checkbox" name="active" checked>
+  <select name="tags" multiple><option value="a">a</option><option value="b">b</option></select>
+  <input type="radio" name="kind" value="a" checked><input type="radio" name="kind" value="b">
+  <div class="form-row field-discount"><input name="discount"></div>
+  <div class="form-row field-reason"><input name="reason"></div>
+  <div class="form-row field-notes"><input name="notes"></div>
+  <div class="form-row field-extra"><input name="extra"></div>
+  <div class="form-row field-kind_detail"><input name="kind_detail"></div>
+  <div class="form-row field-boxed field-other"><div class="fieldBox field-boxed"><input name="boxed"></div><div class="fieldBox field-other"></div></div>
+  <div class="form-row errors field-err"><input name="err"></div>
+</form>`;
+
+test("conditional fields follow the fields they depend on", async () => {
+  const window = await setup(CONDITIONS);
+  const doc = window.document;
+  const hidden = () => [...doc.querySelectorAll(".pa-col-hidden")].map((n) => n.className.match(/field-(\w+)/)[1]);
+  assert.deepEqual(hidden(), ["discount", "reason", "notes", "kind_detail"]);
+  const plan = doc.querySelector("[name=plan]");
+  plan.value = "team";
+  plan.dispatchEvent(new window.Event("change", { bubbles: true }));
+  doc.querySelector("[name=active]").checked = false;
+  doc.querySelector("[name=tags] option").selected = true;
+  doc.querySelector("[name=kind][value=b]").checked = true;
+  doc.querySelector("[name=kind]").dispatchEvent(new window.Event("input", { bubbles: true }));
+  // Only the "boxed" field's own box hides, not its whole line.
+  assert.deepEqual(hidden(), ["boxed"]);
+  assert.ok(!doc.querySelector(".form-row.field-boxed").classList.contains("pa-col-hidden"));
+});
+
+test("conditional fields need valid data", async () => {
+  const window = await setup(`<form><script type="application/json" id="pulse-conditions">oops</script><div class="form-row field-a"></div></form>`);
+  assert.equal(window.document.querySelector(".pa-col-hidden"), null);
+  const multi = await setup(`<form><script type="application/json" id="pulse-conditions">{"a": {"many": ["2"]}, "b": {"radio": [""]}}</script>
+    <input type="checkbox" name="many" value="1" checked><input type="checkbox" name="many" value="2">
+    <input type="radio" name="radio" value="x">
+    <div class="form-row field-a"></div><div class="form-row field-b"></div></form>`);
+  // "many" holds ["1"]; "radio" has nothing chosen, which counts as "".
+  assert.deepEqual([...multi.document.querySelectorAll(".pa-col-hidden")].map((n) => n.className), ["form-row field-a pa-col-hidden"]);
+});
+
+// -------------------------------------------------------- appearance panel
+
+const APPEARANCE_PANEL = `
+  <details class="pa-user-menu" open><summary>me</summary><button data-pulse-appearance-open>Appearance</button></details>
+  <dialog id="pulse-appearance" data-site-accent="#123456" data-site-radius="round" data-site-text="default"><form method="dialog">
+    <input type="radio" name="accent" value=""><span class="pa-swatch-dot"></span>
+    <input type="radio" name="accent" value="#0066d6"><span class="pa-swatch-dot" data-color="#0066d6"></span>
+    <input type="radio" name="accent" value="custom"><input type="color" name="custom" value="#7c3aed">
+    <input type="radio" name="radius" value="sharp"><input type="radio" name="radius" value="default"><input type="radio" name="radius" value="round">
+    <input type="radio" name="text" value="default"><input type="radio" name="text" value="large">
+    <textarea data-pulse-appearance-settings></textarea><button type="button" data-pulse-appearance-copy data-copied="Copied">Copy</button>
+    <button type="button" data-pulse-appearance-reset>Reset</button>
+  </form></dialog>`;
+
+function choose(window, input) {
+  input.checked = true;
+  input.dispatchEvent(new window.Event("change", { bubbles: true }));
+}
+
+test("the appearance panel applies and saves each choice", async () => {
+  const copied = [];
+  const window = await setup(APPEARANCE_PANEL, {
+    script: APPEARANCE,
+    before: (w) =>
+      Object.defineProperty(w.navigator, "clipboard", {
+        value: { writeText: (text) => (copied.push(text), Promise.resolve()) },
+      }),
+  });
+  const doc = window.document;
+  const root = doc.documentElement;
+  const dialog = doc.getElementById("pulse-appearance");
+  assert.equal(doc.querySelector("[data-color]").style.background, "rgb(0, 102, 214)");
+  doc.querySelector("[data-pulse-appearance-open]").click();
+  assert.equal(dialog.open, true);
+  assert.equal(doc.querySelector("details").open, false);
+  // Nothing saved yet: the site's settings are shown.
+  assert.equal(doc.querySelector('[name=accent][value=""]').checked, true);
+  assert.equal(doc.querySelector("[name=radius][value=round]").checked, true);
+  const settings = doc.querySelector("[data-pulse-appearance-settings]");
+  assert.equal(settings.value, '"BRAND_COLOR": "#123456",\n"RADIUS": "round",\n"TEXT_SIZE": "default",');
+
+  choose(window, doc.querySelector('[name=accent][value="#0066d6"]'));
+  assert.equal(root.style.getPropertyValue("--pa-brand-user"), "#0066d6");
+  assert.equal(root.style.getPropertyValue("--pa-on-brand-user"), "#fff");
+  choose(window, doc.querySelector("[name=radius][value=sharp]"));
+  choose(window, doc.querySelector("[name=text][value=large]"));
+  assert.equal(root.getAttribute("data-pa-radius"), "sharp");
+  assert.equal(root.getAttribute("data-pa-text"), "large");
+  assert.deepEqual(JSON.parse(window.localStorage.getItem("pulse.appearance")), { accent: "#0066d6", radius: "sharp", text: "large" });
+  // A custom colour: picking it selects "custom"; a light colour gets dark text.
+  const custom = doc.querySelector("[name=custom]");
+  custom.value = "#f5f5a0";
+  custom.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.equal(doc.querySelector("[name=accent][value=custom]").checked, true);
+  assert.equal(root.style.getPropertyValue("--pa-on-brand-user"), "#111113");
+  doc.querySelector("[data-pulse-appearance-copy]").click();
+  await tick();
+  assert.equal(copied[0], '"BRAND_COLOR": "#f5f5a0",\n"RADIUS": "sharp",\n"TEXT_SIZE": "large",');
+  assert.equal(doc.querySelector("[data-pulse-appearance-copy]").textContent, "Copied");
+  // Backdrop click closes; keyboard "clicks" don't.
+  dialog.dispatchEvent(new window.MouseEvent("click", { detail: 0 }));
+  assert.equal(dialog.open, true);
+  dialog.dispatchEvent(new window.MouseEvent("click", { detail: 1 }));
+  assert.equal(dialog.open, false);
+  // Reset forgets everything.
+  doc.querySelector("[data-pulse-appearance-reset]").click();
+  assert.equal(window.localStorage.getItem("pulse.appearance"), null);
+  assert.equal(root.style.getPropertyValue("--pa-brand-user"), "");
+  assert.equal(root.hasAttribute("data-pa-radius"), false);
+});
+
+test("a saved appearance applies before the page is built", async () => {
+  const saved = { "pulse.appearance": '{"accent": "#abcdef", "radius": "round", "text": "large"}' };
+  const window = await setup(APPEARANCE_PANEL, { script: APPEARANCE, storage: saved });
+  const root = window.document.documentElement;
+  assert.equal(root.style.getPropertyValue("--pa-brand-user"), "#abcdef");
+  assert.equal(root.getAttribute("data-pa-text"), "large");
+  window.document.querySelector("[data-pulse-appearance-open]").click();
+  // Not one of the swatches: shown as the custom colour.
+  assert.equal(window.document.querySelector("[name=accent][value=custom]").checked, true);
+  assert.equal(window.document.querySelector("[name=custom]").value, "#abcdef");
+  // Bad or missing values are ignored.
+  for (const value of ['{"accent": "red", "radius": "huge"}', "null", "[}"]) {
+    const w = await setup(APPEARANCE_PANEL, { script: APPEARANCE, storage: { "pulse.appearance": value } });
+    assert.equal(w.document.documentElement.getAttribute("style"), null, value);
+    assert.equal(w.document.documentElement.hasAttribute("data-pa-radius"), false);
+  }
+  // Broken storage: choices still apply to this page.
+  const broken = await setup(APPEARANCE_PANEL, { script: APPEARANCE, brokenStorage: true });
+  broken.document.querySelector("[data-pulse-appearance-open]").click();
+  choose(broken, broken.document.querySelector("[name=radius][value=sharp]"));
+  assert.equal(broken.document.documentElement.getAttribute("data-pa-radius"), "sharp");
+  broken.document.querySelector("[data-pulse-appearance-reset]").click();
+  // No panel on the page (login): only the saved choice is applied.
+  const login = await setup("<p>login</p>", { script: APPEARANCE, storage: saved });
+  assert.equal(login.document.documentElement.getAttribute("data-pa-radius"), "round");
 });

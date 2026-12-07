@@ -19,6 +19,14 @@ from .. import __version__, charts, conf, icons, navigation
 
 register = template.Library()
 
+# The light-mode accent of each THEME preset, for the Appearance panel.
+THEME_SWATCHES = {
+    "indigo": "#5b57e6",
+    "ocean": "#0066d6",
+    "emerald": "#047857",
+    "graphite": "#1d1d1f",
+}
+
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static" / "pulse_admin"
 
@@ -92,6 +100,12 @@ def pulse_config(context) -> dict:
         "search_min_length": conf.get("SEARCH_MIN_LENGTH"),
         "modals": bool(conf.get("RELATED_MODALS")) and _frames_allowed(context),
         "prefetch_root": reverse(f"{namespace}:index") if conf.get("PREFETCH") else None,
+        "radius": conf.radius(),
+        "text_size": conf.text_size(),
+        "appearance": bool(conf.get("APPEARANCE_PANEL")),
+        "toasts": bool(conf.get("TOAST_MESSAGES")),
+        "shortcuts": bool(conf.get("KEYBOARD_SHORTCUTS")),
+        "themes": [(name, THEME_SWATCHES[name]) for name in conf.THEMES],
     }
     if request is not None:
         request._pulse_config = config
@@ -233,6 +247,27 @@ def pulse_page_info(cl):
         "next_url": url(page + 1, page < pages),
         "last_url": url(pages, page < pages),
     }
+
+
+@register.simple_tag
+def pulse_conditions(model_admin):
+    """``pulse_conditional_fields`` with every value as a list of strings,
+    the way pulse.js reads a form: ``{"field": {"other": ["a", "b"]}}``.
+    True and False become "true" and "false" (a checkbox), None "" (empty)."""
+    rules = getattr(model_admin, "pulse_conditional_fields", None) or {}
+
+    def text(value):
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        return "" if value is None else str(value)
+
+    return {
+        str(target): {
+            str(source): [text(v) for v in _as_list(wanted)]
+            for source, wanted in conditions.items()
+        }
+        for target, conditions in rules.items()
+    } or None
 
 
 @register.simple_tag
