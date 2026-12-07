@@ -14,10 +14,13 @@ and inlines keep working, and you get:
   keys. Linked from every change list.
 - **A command palette** (⌘K / Ctrl K): jump to any model or "Add" page, and
   search records across every admin. It respects permissions and `get_queryset()`.
-- **A modern theme for every admin page**: light and dark modes (using Django's
-  own toggle), a sticky header and save bar, a sidebar with icons and collapsible
-  groups, filter chips, a table density toggle, an environment badge, and your
-  brand colour and logo.
+- **A macOS-style glass theme for every admin page**: light and dark modes
+  (using Django's own toggle), colour presets, translucent header and save bar,
+  a sidebar with icons and collapsible groups that becomes a drawer on phones,
+  aligned label/field forms, filter chips, a table density toggle, an
+  environment badge, and your brand colour and logo.
+- **Fast**: one minified stylesheet (~12 KB gzipped) and one small script, both
+  cache-busted by content hash; admin links are prefetched on hover.
 - **Export selected to CSV** on every change list, protected against
   spreadsheet formula injection.
 - **Your own widgets** in a few lines: metrics, charts or any HTML.
@@ -108,6 +111,17 @@ class MyUserAdmin(PulseModelAdminMixin, UserAdmin):
 ```
 
 Override `get_pulse_kpis(request, cl)` to add your own tiles.
+
+Every change list, with or without `PulseModelAdmin`, also gets:
+
+- **A fixed layout on desktop** (at least 1024px wide and 600px tall): the
+  header, search bar, KPIs, actions bar and pagination stay put, only the
+  table rows scroll (under a sticky header row), and the filter panel scrolls
+  on its own. Smaller screens scroll the page as usual.
+- **Richer pagination**: "21–40 of 1,600 orders", first, previous, next and
+  last buttons, page numbers, and a page box (type a number, press Enter). It
+  is Django's `admin/pagination.html`, so a project override of that template
+  still wins.
 
 ### How the creation date is found
 
@@ -206,8 +220,11 @@ PULSE_ADMIN = {
     "SITE_HEADER": "Acme Commerce",
     "SITE_TITLE": "Acme admin",
     "INDEX_TITLE": "Dashboard",
-    "BRAND_COLOR": "#4f46e5",               # any hex colour; drives buttons, links and focus rings
-    "LOGO": "img/logo.svg",                 # static path or absolute URL
+    "THEME": "indigo",                      # indigo, ocean, emerald or graphite
+    "BRAND_COLOR": "#4f46e5",               # optional; replaces the theme's accent colour
+    "LOGO": "img/logo.svg",                 # None = Pulse mark, "monogram", or an image
+    "LOGO_DARK": "img/logo-dark.svg",       # optional, shown in dark mode
+    "FAVICON": "img/favicon.svg",           # None = Pulse mark, False = none
     "ENVIRONMENT": ("Staging", "warning"),  # or a label, or a callable(request) -> (label, kind)
 
     # Dashboard
@@ -227,6 +244,7 @@ PULSE_ADMIN = {
     "MODEL_ICONS": {"shop.order": "cart", "blog": "file"},
     "COMMAND_PALETTE": True,
     "SEARCH_RESULTS_PER_MODEL": 5,
+    "PREFETCH": True,                       # prefetch admin pages on hover
 
     # Change lists
     "SHOW_INSIGHTS": True,
@@ -237,8 +255,11 @@ PULSE_ADMIN = {
 | Setting | Default | Notes |
 |---|---|---|
 | `SITE_TITLE`, `SITE_HEADER`, `INDEX_TITLE` | Django's | Override the site's attributes without subclassing. |
-| `BRAND_COLOR` | indigo | Must be a hex colour. Anything else is ignored and reported by `check`. |
-| `LOGO` | monogram | A static path, a root-relative path or an absolute URL. |
+| `THEME` | `"indigo"` | Colour preset: `indigo`, `ocean`, `emerald` or `graphite` (monochrome). See [Theming](#theming). An unknown name is reported by `check` (W004). |
+| `BRAND_COLOR` | theme accent | Must be a hex colour. Anything else is ignored and reported by `check`. Text on it is black or white, whichever has more contrast. |
+| `LOGO` | Pulse mark | `None` for the Pulse mark, `"monogram"` for the site header's first letter on the accent colour, or an image: a static path, a root-relative path or an absolute URL. Shown 28px high. |
+| `LOGO_DARK` | `None` | An image used in dark mode instead of `LOGO`. |
+| `FAVICON` | Pulse mark | `None` for the Pulse mark, `False` to add no icon (keep your own), or an image path or URL. |
 | `ENVIRONMENT` | `None` | Kind is one of `danger`, `warning`, `success`, `info` or `neutral`. A dotted path to a callable is accepted. |
 | `DASHBOARD_RANGES` / `DEFAULT_RANGE` | `[7, 30, 90, 365]` / `30` | Up to 31 days is charted per day, up to 120 per week, beyond that per month. |
 | `KPI_MODELS` / `MAX_KPIS` | auto / `4` | Research suggests 3–6 tiles. |
@@ -246,11 +267,74 @@ PULSE_ADMIN = {
 | `BREAKDOWN_LIMIT` / `MAX_BREAKDOWNS` | `8` / `6` | Top-N rows per breakdown (the rest are grouped as "Other") and breakdowns per insights page. |
 | `RECENT_ACTIONS_LIMIT` | `8` | |
 | `SEARCH_MIN_LENGTH` | `2` | |
+| `PREFETCH` | `True` | Prefetches admin links on hover with the Speculation Rules API (Chromium; a no-op elsewhere). Delete links, popups and links marked `data-pulse-no-prefetch` are skipped. Set to `False` if a third-party admin view changes data on GET. |
 
 Icons available for `MODEL_ICONS`: `grid table users user shield key lock box cart
 card truck tag file book folder image calendar clock mail message bell star heart
 globe link database layers building settings chart bars activity`. Unmapped
 models are matched by name, so `Order` gets `cart` and `Invoice` gets `card`.
+
+## Theming
+
+The palette is built from a handful of CSS variables; every other colour
+(hover states, links, focus rings, glass surfaces, background glows) is derived
+from them. Light and dark values are written together with `light-dark()`.
+
+**Pick a preset** with `PULSE_ADMIN["THEME"]`: `indigo` (default), `ocean`,
+`emerald` or `graphite`. Each preset's button text meets WCAG AA contrast in
+both modes.
+
+**Make your own theme** in a stylesheet loaded after Pulse's: put it in the
+`pulse_extrastyle` block of your `admin/base_site.html` (see below). Django's
+`extrastyle` block loads before Pulse, so variables set there are overridden.
+
+```css
+body.pulse {
+  --pa-accent: light-dark(#c2410c, #fb923c);    /* buttons, links, focus */
+  --pa-on-accent: light-dark(#fff, #1c0a02);    /* text on the accent */
+  --pa-accent-2: light-dark(#db2777, #f472b6);  /* second background glow */
+
+  /* optional: the neutrals */
+  --pa-canvas: light-dark(#f0f1f5, #0e0e11);    /* page background */
+  --pa-surface: light-dark(#fff, #1c1c21);      /* cards */
+  --pa-surface-2: light-dark(#f7f7fa, #24242a);
+  --pa-text: light-dark(#18181b, #f4f4f5);
+  --pa-text-2: light-dark(#3f3f46, #d4d4d8);
+  --pa-muted: light-dark(#6b6b76, #9d9da8);
+
+  /* optional: the typeface (defaults to the system UI font) */
+  --pa-font: "Inter", system-ui, sans-serif;
+}
+```
+
+**Replace the logo** with the `LOGO` setting (and `LOGO_DARK` for dark mode),
+or override the `pulse_logo` block for any markup:
+
+```django
+{% block pulse_logo %}<img src="{% static 'img/logo.svg' %}" alt="" class="pa-logo pa-logo-image" height="28">{% endblock %}
+```
+
+**Buttons.** Submit buttons and `.button` links use the accent colour. Add
+`pa-button-secondary`, `pa-button-ghost`, `pa-button-danger` or `pa-button-sm`
+to your own buttons (in custom templates or `format_html`) for the other
+styles.
+
+### Keeping your own `admin/base_site.html`
+
+Pulse's header, sidebar, stylesheet and script live in
+`pulse_admin/base_site.html`. If your project overrides `admin/base_site.html`,
+extend Pulse's template and override only the blocks you need:
+
+```django
+{% extends "pulse_admin/base_site.html" %}
+{% load static %}
+
+{% block pulse_extrastyle %}
+  <link rel="stylesheet" href="{% static 'css/admin-theme.css' %}">
+{% endblock %}
+```
+
+`manage.py check` warns (W003) when an `admin/base_site.html` hides Pulse.
 
 ## Security and performance
 
@@ -264,9 +348,18 @@ models are matched by name, so `Order` gets `cart` and `Invoice` gets `card`.
   models; set `KPI_MODELS` on very large databases.
 - **CSV export** streams rows, prefixes cells that start with `= + - @` (unless
   they are numbers) to defuse formula injection, and requires view permission.
-- **Content-Security-Policy**: no inline scripts or inline style attributes. The
-  optional brand-colour `<style>` tag carries Django 6's `csp_nonce` when the
-  CSP context processor is enabled.
+- **Content-Security-Policy**: no inline event handlers or style attributes.
+  The optional brand-colour `<style>` tag, `pulse.js` and the speculation-rules
+  script it adds carry Django 6's `csp_nonce` when the CSP context processor is
+  enabled.
+- **Page weight**: `pulse.min.css` is about 68 KB (12 KB gzipped) and
+  `pulse.js` about 18 KB, loaded with `defer`; no fonts or images are
+  downloaded. Both URLs carry a hash of their contents, so browsers cache them
+  until they change. Only the header, menus and save bar use `backdrop-filter`;
+  cards are tinted, so scrolling stays smooth on long change lists.
+- **Prefetch**: with `PREFETCH` on, Chromium browsers fetch an admin page when
+  the pointer rests on its link, so most clicks feel instant. Delete and logout
+  URLs and popups are never prefetched.
 
 ## Accessibility
 
@@ -299,8 +392,11 @@ pip install -e ".[test]" ruff
 pytest --cov                     # Python suite, 100% line and branch coverage
 tox                              # Python 3.10–3.14 × Django 5.2 / 6.0 / 6.1
 cd tests/js && npm install && npm test   # JavaScript suite (jsdom)
-ruff check src tests example
+ruff check src tests example scripts
+python scripts/minify_css.py     # after editing pulse.css: rebuilds pulse.min.css
 ```
+
+Browsers load `pulse.min.css`; a test fails if it is older than `pulse.css`.
 
 `docs/research.md` records the dashboard and Django-admin research behind
 each feature.

@@ -4,6 +4,54 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- macOS-style glass theme: translucent header and save bar, sidebar in the
+  macOS source-list style, aligned label/field forms, readable change lists
+  (zebra rows, sentence-case headers, one-line object links) and a consistent
+  4px spacing scale.
+- `THEME` setting with four presets (`indigo`, `ocean`, `emerald`,
+  `graphite`); the palette is derived from a few `--pa-*` variables so a custom
+  theme is a handful of lines.
+- `pulse_admin/base_site.html`, so projects that override
+  `admin/base_site.html` can extend it and keep the theme.
+- System checks W003 (an `admin/base_site.html` hides Pulse) and W004 (unknown
+  `THEME`).
+- The sidebar opens as a drawer on phones.
+- `PREFETCH` setting: admin links are prefetched on hover with the Speculation
+  Rules API.
+- `LOGO_DARK` and `FAVICON` settings, a Pulse mark as the default logo and
+  favicon, `LOGO = "monogram"`, and a `pulse_logo` block to replace the logo.
+- Pagination shows the range ("21–40 of 1,600 orders") and has first,
+  previous, next and last buttons and a page box.
+- On desktop the change list fits the window: the search bar, actions and
+  pagination stay in place, the table scrolls under a sticky header row and
+  the filter panel scrolls on its own.
+- Button classes `pa-button-secondary`, `pa-button-ghost`, `pa-button-danger`
+  and `pa-button-sm`.
+
+### Changed
+- Pages load `pulse.min.css`; static URLs are cache-busted by a hash of the
+  files instead of the package version, so an upgrade never serves stale CSS.
+- Text on a custom `BRAND_COLOR` is black or white, whichever has more contrast.
+- The login page is a centred card on any screen size, with a clearer error
+  message.
+- Buttons, selects, autocomplete fields, the date and time pickers and the
+  `filter_horizontal` selector are restyled to match the theme.
+
+### Fixed
+- Breadcrumbs and content were misaligned with the sidebar on Django 6.
+- Invisible text on secondary link buttons ("Reset password", "No, take me
+  back") and on the theme toggle icon.
+- Fields wider than the screen and a save bar covering half the page on phones.
+- Date/time and multi-select fields ignored the form's label column.
+- The calendar and clock popups did not close on a click outside them, and
+  covered the button that opened them.
+- "Today" and "Now" were underlined and wrapped onto a second line.
+- The user menu was right-aligned with an uppercase "Log out" in a separate
+  box, and buttons on the page showed through it.
+
 ## [0.1.0] – 2026-11-30
 
 First release.
