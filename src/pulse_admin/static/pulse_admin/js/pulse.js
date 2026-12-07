@@ -500,6 +500,10 @@
         if (summary) summary.focus();
       });
     });
+    // The language picker in the user menu switches as soon as it changes.
+    document.querySelectorAll("form[data-pulse-language] select").forEach((select) => {
+      select.addEventListener("change", () => select.form.submit());
+    });
   }
 
   // ------------------------------------------------------- page jump

@@ -845,6 +845,23 @@ html[data-theme="dark"] .pulse .pa-logo-light {
   color: inherit;
 }
 
+/* Language picker: a menu row holding a select. */
+.pulse #user-tools .pa-menu-language label {
+  display: flex;
+  align-items: center;
+  gap: var(--pa-2);
+  min-height: var(--pa-control);
+  padding: 0 var(--pa-1) 0 var(--pa-3);
+  color: var(--pa-text);
+}
+
+.pulse #user-tools .pa-menu-language select {
+  flex: 1;
+  min-width: 0;
+  height: var(--pa-control-sm);
+  font-size: var(--pa-text-md);
+}
+
 /* Log out sits apart, under a separator. */
 .pulse #user-tools #logout-form {
   display: block;
@@ -1153,6 +1170,32 @@ html[data-theme="dark"] .pulse .pa-logo-light {
 .pulse #nav-sidebar tr:hover .pa-side-add a.addlink,
 .pulse #nav-sidebar .pa-side-add a.addlink:focus {
   opacity: 1;
+}
+
+/* Count badges after a model name, and extra link sections. */
+.pulse #nav-sidebar .pa-badge {
+  float: inline-end;
+  min-width: 18px;
+  height: 18px;
+  margin-inline-start: var(--pa-1);
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: var(--pa-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.pa-badge-danger { background: var(--pa-bad-bg); color: var(--pa-bad); }
+.pa-badge-warning { background: var(--pa-warn-bg); color: var(--pa-warn); }
+.pa-badge-success { background: var(--pa-good-bg); color: var(--pa-good); }
+.pa-badge-info { background: var(--pa-info-bg); color: var(--pa-info); }
+.pa-badge-neutral { background: var(--pa-fill-2); color: var(--pa-text-2); }
+
+.pulse #nav-sidebar .pa-side-links .pa-side-icon {
+  color: var(--pa-muted);
 }
 
 /* ------------------------------------------------------- glass surfaces */

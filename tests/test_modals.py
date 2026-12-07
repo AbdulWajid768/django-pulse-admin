@@ -52,7 +52,7 @@ def test_page_announces_modals_except_in_popups(admin_client, data):
 
 
 def test_frames_allowed_outside_a_pulse_site(settings):
-    assert _frames_allowed(Context({"pulse_site": True})) is True
+    assert _frames_allowed(Context({"pulse_admin_site": object()})) is True
     plain = Context({})
     assert _frames_allowed(plain) is True  # no clickjacking middleware
     settings.MIDDLEWARE = [*settings.MIDDLEWARE, CLICKJACKING]

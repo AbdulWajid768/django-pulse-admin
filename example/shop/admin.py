@@ -60,6 +60,15 @@ class TicketAdmin(PulseModelAdmin):
     list_filter = ["priority", "resolved"]
     search_fields = ["subject"]
 
+    def pulse_badge(self, request):
+        """Open tickets, shown next to "Tickets" in the sidebar."""
+        return Ticket.objects.filter(resolved=False).count(), "danger"
+
+
+def pending_orders(request):
+    """Sidebar badge for orders, set with PULSE_ADMIN["MODEL_BADGES"]."""
+    return Order.objects.filter(status="pending").count(), "warning"
+
 
 def revenue(dashboard):
     from django.db.models import Sum

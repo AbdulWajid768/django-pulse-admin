@@ -66,6 +66,19 @@
           {% url 'django-admindocs-docroot' as docsroot %}
           {% if docsroot %}<a role="menuitem" href="{{ docsroot }}">{% pulse_icon "book" 16 %} {% translate 'Documentation' %}</a>{% endif %}
         {% endif %}
+        {% pulse_languages as language_url %}
+        {% if language_url %}
+          {% get_current_language as current_language %}{% get_available_languages as languages %}{% get_language_info_list for languages as language_list %}
+          <form class="pa-menu-language" action="{{ language_url }}" method="post" data-pulse-language>
+            {% csrf_token %}<input name="next" type="hidden" value="{{ request.get_full_path }}">
+            <label>{% pulse_icon "globe" 16 %}<span class="visually-hidden">{% translate 'Language' %}</span>
+              <select name="language" aria-label="{% translate 'Language' %}">
+                {% for language in language_list %}<option value="{{ language.code }}"{% if language.code == current_language %} selected{% endif %}>{{ language.name_local|capfirst }}</option>{% endfor %}
+              </select>
+            </label>
+            <noscript><button type="submit">{% translate 'Go' %}</button></noscript>
+          </form>
+        {% endif %}
         {% if user.has_usable_password %}
           <a role="menuitem" href="{% url 'admin:password_change' %}">{% pulse_icon "key" 16 %} {% translate 'Change password' %}</a>
         {% endif %}

@@ -88,7 +88,7 @@ class PulseAdminSite(admin.AdminSite):
         return super().admin_view(framed, cacheable)
 
     def each_context(self, request):
-        return {**super().each_context(request), "pulse_site": True}
+        return {**super().each_context(request), "pulse_admin_site": self}
 
     # URLs -----------------------------------------------------------------
 

@@ -876,3 +876,15 @@ test("range filters leave empty ends out of the URL", async () => {
   form.dispatchEvent(new window.Event("submit"));
   assert.deepEqual([...form.querySelectorAll("input")].map((i) => i.disabled), [false, false, true]);
 });
+
+test("the language picker submits when it changes", async () => {
+  const window = await setup(`<form data-pulse-language action="/i18n/setlang/" method="post">
+    <select name="language"><option value="en">English</option><option value="fr">Français</option></select></form>`);
+  const form = window.document.querySelector("form");
+  let submitted = 0;
+  form.submit = () => (submitted += 1);
+  const select = form.querySelector("select");
+  select.value = "fr";
+  select.dispatchEvent(new window.Event("change"));
+  assert.equal(submitted, 1);
+});

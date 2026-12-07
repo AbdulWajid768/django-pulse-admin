@@ -70,6 +70,13 @@ DEFAULTS: dict[str, Any] = {
     "CACHE_ALIAS": "default",
     # Navigation
     "MODEL_ICONS": {},
+    # {"hide": ["app" or "app.model", ...], "order": [...], "links": [{...}]}
+    "SIDEBAR": {},
+    # {"app.model": callable(request) or dotted path} -> count badge
+    "MODEL_BADGES": {},
+    # A language menu in the user menu when LANGUAGES has more than one
+    # entry and django.conf.urls.i18n is installed.
+    "LANGUAGE_SWITCHER": True,
     "COMMAND_PALETTE": True,
     "SEARCH_RESULTS_PER_MODEL": 5,
     "SEARCH_MIN_LENGTH": 2,

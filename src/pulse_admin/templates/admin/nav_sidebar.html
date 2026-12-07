@@ -8,7 +8,8 @@
     {% pulse_icon "search" 14 %}
     <input type="search" id="nav-filter" placeholder="{% translate 'Filter…' %}" aria-label="{% translate 'Filter navigation items' %}">
   </div>
-  {% for app in available_apps %}
+  {% pulse_sidebar available_apps as nav %}
+  {% for app in nav.apps %}
     <div class="app-{{ app.app_label }} module pa-side-app{% if app.app_url in request.path|urlencode %} current-app{% endif %}" data-pulse-app="{{ app.app_label }}">
       <table>
         <caption>
@@ -29,7 +30,7 @@
           {% with model_name=model.object_name|lower %}
             <tr class="model-{{ model_name }}{% if model.admin_url and model.admin_url in request.path|urlencode %} current-model{% endif %}">
               <td class="pa-side-icon" aria-hidden="true">{% pulse_model_icon app.app_label model.object_name 16 %}</td>
-              <th scope="row" id="pa-nav-{{ app.app_label }}-{{ model_name }}">{% if model.admin_url %}<a href="{{ model.admin_url }}"{% if model.admin_url in request.path|urlencode %} aria-current="page"{% endif %}>{{ model.name }}</a>{% else %}{{ model.name }}{% endif %}</th>
+              <th scope="row" id="pa-nav-{{ app.app_label }}-{{ model_name }}">{% if model.admin_url %}<a href="{{ model.admin_url }}"{% if model.admin_url in request.path|urlencode %} aria-current="page"{% endif %}>{{ model.name }}</a>{% else %}{{ model.name }}{% endif %}{% if model.pulse_badge %} <span class="pa-badge pa-badge-{{ model.pulse_badge.kind }}">{{ model.pulse_badge.value }}</span>{% endif %}</th>
               <td class="pa-side-add">{% if model.add_url %}<a href="{{ model.add_url }}" class="addlink" title="{% translate 'Add' %}" aria-describedby="pa-nav-{{ app.app_label }}-{{ model_name }}"><span class="visually-hidden">{% translate 'Add' %}</span></a>{% endif %}</td>
             </tr>
           {% endwith %}
@@ -39,5 +40,26 @@
     </div>
   {% empty %}
     <p class="pa-muted">{% translate 'You don’t have permission to view or edit anything.' %}</p>
+  {% endfor %}
+  {% for group in nav.links %}
+    <div class="module pa-side-app pa-side-links" data-pulse-app="{{ group.slug }}">
+      <table>
+        <caption>
+          <button type="button" class="pa-side-app-toggle" aria-expanded="true" data-pulse-app-toggle>
+            {% pulse_icon "chevron-down" 12 %}
+          </button>
+          <span class="section">{{ group.name }}</span>
+        </caption>
+        <tbody>
+        {% for link in group.links %}
+          <tr>
+            <td class="pa-side-icon" aria-hidden="true">{% pulse_icon link.icon 16 %}</td>
+            <th scope="row"><a href="{{ link.url }}"{% if link.new_tab %} target="_blank" rel="noopener"{% endif %}{% if link.url == request.path %} aria-current="page"{% endif %}>{{ link.title }}</a></th>
+            <td></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
   {% endfor %}
 </nav>

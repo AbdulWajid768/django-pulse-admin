@@ -15,7 +15,7 @@ from django.utils.safestring import mark_safe
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
-from .. import __version__, charts, conf, icons
+from .. import __version__, charts, conf, icons, navigation
 
 register = template.Library()
 
@@ -47,7 +47,7 @@ def _frames_allowed(context) -> bool:
     """Whether admin popups may load in an iframe on this page: always on a
     PulseAdminSite (it sends SAMEORIGIN), otherwise only when the project's
     clickjacking settings allow same-origin frames."""
-    if context.get("pulse_site"):
+    if context.get("pulse_admin_site"):
         return True
     if str(getattr(settings, "X_FRAME_OPTIONS", "DENY")).upper() == "SAMEORIGIN":
         return True
@@ -96,6 +96,28 @@ def pulse_config(context) -> dict:
     if request is not None:
         request._pulse_config = config
     return config
+
+
+@register.simple_tag(takes_context=True)
+def pulse_sidebar(context, available_apps):
+    """The sidebar's apps (SIDEBAR "hide"/"order" applied, with badges) and
+    extra link sections."""
+    request = context.get("request")
+    return {
+        "apps": navigation.apps(available_apps, request, context.get("pulse_admin_site")),
+        "links": navigation.links(request),
+    }
+
+
+@register.simple_tag
+def pulse_languages():
+    """The language menu's URL, or None when it should not show."""
+    if not (conf.get("LANGUAGE_SWITCHER") and settings.USE_I18N and len(settings.LANGUAGES) > 1):
+        return None
+    try:
+        return reverse("set_language")
+    except NoReverseMatch:
+        return None
 
 
 @register.simple_tag

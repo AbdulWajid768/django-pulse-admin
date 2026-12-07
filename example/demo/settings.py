@@ -23,6 +23,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -54,4 +55,23 @@ PULSE_ADMIN = {
     "ENVIRONMENT": ("Staging", "warning"),
     "KPI_MODELS": ["shop.order", "shop.customer", "shop.product", "shop.ticket"],
     "MODEL_ICONS": {"shop.ticket": "message"},
+    "SIDEBAR": {
+        "order": ["shop", "shop.order", "shop.ticket"],
+        "links": [
+            {
+                "title": "Pulse Admin docs",
+                "url": "https://github.com/AbdulWajid768/django-pulse-admin",
+                "new_tab": True,
+            },
+            {
+                "title": "Pending orders",
+                "url": "/admin/shop/order/?status__exact=pending",
+                "icon": "cart",
+                "permission": "shop.view_order",
+            },
+        ],
+    },
+    "MODEL_BADGES": {"shop.order": "shop.admin.pending_orders"},
 }
+
+LANGUAGES = [("en", "English"), ("fr", "French"), ("de", "German")]
