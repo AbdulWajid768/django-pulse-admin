@@ -14,7 +14,7 @@ from django.urls import NoReverseMatch, reverse
 from django.utils.text import slugify
 from django.utils.translation import gettext as _
 
-from . import conf
+from . import analytics, conf
 
 logger = logging.getLogger("pulse_admin")
 
@@ -85,8 +85,11 @@ def badge(model: dict, request, site) -> dict | None:
             source = None
     if not callable(source):
         return None
+    user = getattr(request, "user", None)
+    cache_key = f"pulse:badge:{key}:{getattr(user, 'pk', None)}"
     try:
-        value = source(request)
+        # Cached per user for CACHE_TIMEOUT: badges show on every page.
+        value = analytics._cached(cache_key, lambda: source(request))
     except Exception:
         if settings.DEBUG:
             raise
