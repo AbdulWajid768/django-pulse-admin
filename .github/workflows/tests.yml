@@ -46,4 +46,4 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install ruff
-      - run: ruff check src tests example
+      - run: ruff check src tests example scripts
