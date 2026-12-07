@@ -3445,6 +3445,30 @@ html:not([dir="rtl"]) .pulse .clockbox {
   font-variant-numeric: tabular-nums;
 }
 
+/* "Apply", shown after a menu (rows, language) is changed from the keyboard. */
+.pulse .pa-apply,
+.pulse #user-tools .pa-menu-language .pa-apply {
+  flex: none;
+  width: auto;
+  height: var(--pa-control-sm);
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--pa-3);
+  border: 0.5px solid var(--pa-border-strong, var(--pa-border));
+  border-radius: var(--pa-radius-sm, 6px);
+  background: var(--pa-brand);
+  color: var(--pa-on-brand, #fff);
+  font: inherit;
+  font-size: var(--pa-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pulse .pa-apply[hidden],
+.pulse #user-tools .pa-menu-language .pa-apply[hidden] {
+  display: none;
+}
+
 /* Date hierarchy */
 .pulse .xfull ul.toplinks,
 .pulse ul.toplinks,

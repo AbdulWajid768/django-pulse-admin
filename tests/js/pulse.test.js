@@ -893,6 +893,39 @@ test("the language picker submits when it changes", async () => {
   assert.equal(submitted, 1);
 });
 
+test("menus wait for Apply or Enter when chosen from the keyboard", async () => {
+  const window = await setup(`<span id="pulse-i18n" data-apply="Appliquer"></span><form data-pulse-language action="/i18n/setlang/" method="post">
+    <select name="language"><option value="en">English</option><option value="fr">Français</option></select></form>`);
+  const form = window.document.querySelector("form");
+  let submitted = 0;
+  form.submit = () => (submitted += 1);
+  const select = form.querySelector("select");
+  const key = (k) => {
+    const event = new window.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true });
+    select.dispatchEvent(event);
+    return event;
+  };
+  // Enter before any change does nothing.
+  assert.equal(key("Enter").defaultPrevented, true);
+  key("ArrowDown");
+  select.value = "fr";
+  select.dispatchEvent(new window.Event("change"));
+  assert.equal(submitted, 0);
+  const button = form.querySelector("button.pa-apply");
+  assert.equal(button.textContent, "Appliquer");
+  assert.equal(button.hidden, false);
+  key("Enter");
+  assert.equal(submitted, 1);
+  button.click();
+  assert.equal(submitted, 2);
+  // Another keyboard change reuses the button; a click on the menu acts at once.
+  select.dispatchEvent(new window.Event("change"));
+  assert.equal(form.querySelectorAll("button.pa-apply").length, 1);
+  select.dispatchEvent(new window.MouseEvent("pointerdown"));
+  select.dispatchEvent(new window.Event("change"));
+  assert.equal(submitted, 3);
+});
+
 // ------------------------------------------------- change list extras
 
 const RESULTS = `

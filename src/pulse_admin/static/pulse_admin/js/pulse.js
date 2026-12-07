@@ -700,9 +700,44 @@
         if (summary) summary.focus();
       });
     });
-    // The language picker in the user menu switches as soon as it changes.
+    // The language picker in the user menu.
     document.querySelectorAll("form[data-pulse-language] select").forEach((select) => {
-      select.addEventListener("change", () => select.form.submit());
+      onChoose(select, () => select.form.submit());
+    });
+  }
+
+  // A menu that acts as soon as it is picked with the mouse. From the
+  // keyboard, arrowing through a closed <select> fires "change" on every
+  // key in some browsers, so there it only shows an "Apply" button (or
+  // Enter applies): nothing happens while the user is still choosing
+  // (WCAG 3.2.2).
+  function onChoose(select, apply) {
+    let keyed = false;
+    let button = null;
+    select.addEventListener("pointerdown", () => (keyed = false));
+    select.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") {
+        keyed = true;
+        return;
+      }
+      event.preventDefault(); // never submits the form around it
+      if (button && !button.hidden) apply();
+    });
+    select.addEventListener("change", () => {
+      if (!keyed) {
+        apply();
+        return;
+      }
+      if (!button) {
+        const strings = (document.getElementById("pulse-i18n") || { dataset: {} }).dataset;
+        button = document.createElement("button");
+        button.type = "button";
+        button.className = "pa-apply";
+        button.textContent = strings.apply || "Apply";
+        button.addEventListener("click", apply);
+        select.after(button);
+      }
+      button.hidden = false;
     });
   }
 
@@ -734,7 +769,7 @@
     document.querySelectorAll("select[data-pulse-rows]").forEach((select) => {
       const label = select.closest("label");
       if (label) label.hidden = false;
-      select.addEventListener("change", () => {
+      onChoose(select, () => {
         const name = select.dataset.pulseRows;
         document.cookie = name + "=" + encodeURIComponent(select.value) + "; path=/; max-age=31536000; SameSite=Lax";
         const params = new URLSearchParams(window.location.search);
