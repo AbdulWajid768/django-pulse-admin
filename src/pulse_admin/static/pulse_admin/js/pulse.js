@@ -58,6 +58,23 @@
     return node;
   }
 
+  // A short message in the corner, read out by screen readers. kind is
+  // "success", "error", "warning" or "info".
+  function notify(text, kind) {
+    let region = document.getElementById("pa-toasts");
+    if (!region) {
+      region = el("div", "pa-toasts");
+      region.id = "pa-toasts";
+      region.setAttribute("role", "status");
+      region.setAttribute("aria-live", "polite");
+      document.body.appendChild(region);
+    }
+    const toast = el("div", "pa-toast pa-toast-" + (kind || "info"), text);
+    region.appendChild(toast);
+    window.setTimeout(() => toast.remove(), kind === "error" ? 8000 : 4000);
+    return toast;
+  }
+
   function iconNode(name) {
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
@@ -527,6 +544,269 @@
     });
   }
 
+  // ------------------------------------------------------ rows per page
+  // The paginator's "Rows" menu (PulseModelAdminMixin). The choice is kept
+  // in a cookie the server reads, then the list reloads from page one.
+  function initRows() {
+    document.querySelectorAll("select[data-pulse-rows]").forEach((select) => {
+      const label = select.closest("label");
+      if (label) label.hidden = false;
+      select.addEventListener("change", () => {
+        const name = select.dataset.pulseRows;
+        document.cookie = name + "=" + encodeURIComponent(select.value) + "; path=/; max-age=31536000; SameSite=Lax";
+        const params = new URLSearchParams(window.location.search);
+        params.delete("p");
+        window.location.search = params.toString();
+      });
+    });
+  }
+
+  // ---------------------------------------------------- column chooser
+  // Hide change list columns. Saved in this browser per user and model;
+  // any ModelAdmin. The first visible column can't be hidden last.
+  function initColumns() {
+    const table = document.getElementById("result_list");
+    const host = document.querySelector("#toolbar form > div") || document.querySelector("#changelist .actions");
+    if (!table || !table.tHead || !host) return;
+    const strings = (document.getElementById("pulse-i18n") || { dataset: {} }).dataset;
+    const heads = Array.from(table.tHead.rows[0].cells);
+    const columns = heads
+      .map((th, index) => {
+        const match = /(?:^|\s)column-(\S+)/.exec(th.className);
+        return match && match[1] !== "action-checkbox" ? { index, name: match[1], label: th.textContent.trim() || match[1] } : null;
+      })
+      .filter(Boolean);
+    if (columns.length < 2) return;
+    const app = /(?:^|\s)app-(\S+)/.exec(document.body.className);
+    const model = /(?:^|\s)model-(\S+)/.exec(document.body.className);
+    const key = "columns." + (strings.user || "0") + "." + (app ? app[1] : "") + "." + (model ? model[1] : "");
+    let hidden = [];
+    try {
+      hidden = JSON.parse(store.get(key) || "[]");
+    } catch (e) {
+      hidden = [];
+    }
+    if (!Array.isArray(hidden)) hidden = [];
+
+    const wrap = el("span", "pa-columns");
+    const button = el("button", "pa-density-toggle pa-columns-toggle", strings.columns || "Columns");
+    button.type = "button";
+    button.setAttribute("aria-expanded", "false");
+    const menu = el("div", "pa-columns-menu");
+    menu.hidden = true;
+    menu.id = "pa-columns-menu";
+    button.setAttribute("aria-controls", menu.id);
+    const boxes = columns.map((column) => {
+      const label = el("label");
+      const box = el("input");
+      box.type = "checkbox";
+      box.value = column.name;
+      label.append(box, document.createTextNode(" " + column.label));
+      menu.appendChild(label);
+      return box;
+    });
+    const reset = el("button", "pa-columns-reset", strings.columnsReset || "Show all");
+    reset.type = "button";
+    menu.appendChild(reset);
+    wrap.append(button, menu);
+    host.appendChild(wrap);
+
+    const apply = () => {
+      // Never hide them all.
+      if (columns.every((c) => hidden.indexOf(c.name) !== -1)) hidden = [];
+      columns.forEach((column, i) => {
+        const off = hidden.indexOf(column.name) !== -1;
+        boxes[i].checked = !off;
+        Array.from(table.rows).forEach((row) => {
+          const cell = row.cells[column.index];
+          if (cell) cell.classList.toggle("pa-col-hidden", off);
+        });
+      });
+      const shown = boxes.filter((b) => b.checked);
+      boxes.forEach((b) => (b.disabled = shown.length === 1 && b.checked));
+      button.classList.toggle("pa-active", hidden.length > 0);
+    };
+    const save = () => store.set(key, JSON.stringify(hidden));
+    boxes.forEach((box) =>
+      box.addEventListener("change", () => {
+        hidden = boxes.filter((b) => !b.checked).map((b) => b.value);
+        save();
+        apply();
+      })
+    );
+    reset.addEventListener("click", () => {
+      hidden = [];
+      save();
+      apply();
+    });
+    const toggle = (open) => {
+      menu.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+    };
+    button.addEventListener("click", () => toggle(menu.hidden));
+    document.addEventListener("click", (event) => {
+      if (!menu.hidden && !wrap.contains(event.target)) toggle(false);
+    });
+    wrap.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !menu.hidden) {
+        event.stopPropagation();
+        toggle(false);
+        button.focus();
+      }
+    });
+    apply();
+  }
+
+  // ------------------------------------------------- drag and drop rows
+  // A handle on each row: drag it, or focus it and press the up and down
+  // arrows. moved() runs after each change of order.
+  function makeSortable(rows, place, moved, label) {
+    const handleFor = (row) => {
+      if (row.querySelector(".pa-drag")) return;
+      const handle = el("button", "pa-drag");
+      handle.type = "button";
+      handle.setAttribute("aria-label", label);
+      handle.title = label;
+      handle.appendChild(iconNode("grip"));
+      place(row).prepend(handle);
+      handle.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        const list = rows();
+        const at = list.indexOf(row);
+        const other = list[at + (event.key === "ArrowUp" ? -1 : 1)];
+        if (!other) return;
+        if (event.key === "ArrowUp") other.before(row);
+        else other.after(row);
+        handle.focus();
+        moved();
+      });
+      handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        const before = rows().slice();
+        row.classList.add("pa-dragging");
+        const move = (e) => {
+          for (const other of rows()) {
+            if (other === row) continue;
+            const box = other.getBoundingClientRect();
+            if (e.clientY < box.top || e.clientY > box.bottom) continue;
+            if (e.clientY < box.top + box.height / 2) other.before(row);
+            else other.after(row);
+            break;
+          }
+        };
+        const up = () => {
+          document.removeEventListener("pointermove", move);
+          document.removeEventListener("pointerup", up);
+          document.removeEventListener("pointercancel", up);
+          row.classList.remove("pa-dragging");
+          const after = rows();
+          if (after.some((r, i) => r !== before[i])) moved();
+        };
+        document.addEventListener("pointermove", move);
+        document.addEventListener("pointerup", up);
+        document.addEventListener("pointercancel", up);
+      });
+    };
+    rows().forEach(handleFor);
+    return handleFor;
+  }
+
+  // Change list rows (pulse_sortable on the ModelAdmin): the new order is
+  // saved at once; on failure the rows go back where they were.
+  function initSortableList() {
+    const data = document.getElementById("pulse-sortable");
+    const table = document.getElementById("result_list");
+    if (!data || !table || !table.tBodies[0]) return;
+    let config;
+    try {
+      config = JSON.parse(data.textContent);
+    } catch (e) {
+      return;
+    }
+    const strings = (document.getElementById("pulse-i18n") || { dataset: {} }).dataset;
+    const body = table.tBodies[0];
+    const all = Array.from(body.rows);
+    if (all.length !== config.ids.length || all.length < 2) return;
+    all.forEach((row, i) => (row.dataset.pulsePk = config.ids[i]));
+    const rows = () => Array.from(body.rows);
+    let saved = rows();
+    table.classList.add("pa-sortable");
+    makeSortable(
+      rows,
+      (row) => row.cells[row.querySelector(".action-checkbox") ? 1 : 0] || row.cells[0],
+      () => {
+        const form = new FormData();
+        rows().forEach((row) => form.append("ids", row.dataset.pulsePk));
+        const restore = () => saved.forEach((row) => body.appendChild(row));
+        fetch(config.url, {
+          method: "POST",
+          body: form,
+          headers: { "X-CSRFToken": config.csrf },
+          credentials: "same-origin",
+        })
+          .then((response) => {
+            if (!response.ok) throw new Error(String(response.status));
+            saved = rows();
+            notify(strings.orderSaved || "Order saved", "success");
+          })
+          .catch(() => {
+            restore();
+            notify(strings.orderFailed || "The new order could not be saved", "error");
+          });
+      },
+      strings.move || "Move"
+    );
+  }
+
+  // Inlines (pulse_sortable on the InlineModelAdmin): the order field is
+  // renumbered 1, 2, 3… in page order, counting only rows that are saved
+  // or filled in, and its column is hidden.
+  function initSortableInlines() {
+    document.querySelectorAll("[data-pulse-sortable-inline]").forEach((marker) => {
+      const prefix = marker.dataset.pulseSortableInline;
+      const field = marker.dataset.field;
+      const group = document.getElementById(prefix + "-group");
+      if (!group || !group.querySelector('[name^="' + prefix + '-"][name$="-' + field + '"]')) return;
+      const strings = (document.getElementById("pulse-i18n") || { dataset: {} }).dataset;
+      const tabular = Boolean(group.querySelector("table"));
+      const container = tabular ? group.querySelector("tbody") : group.querySelector("fieldset.module") || group;
+      const selector = tabular ? "tr.form-row:not(.empty-form)" : ".inline-related:not(.empty-form)";
+      const rows = () => Array.from(container.children).filter((row) => row.matches(selector));
+      const orderInput = (row) => row.querySelector('[name$="-' + field + '"]');
+      const filledIn = (row) =>
+        row.classList.contains("has_original") ||
+        Array.from(row.querySelectorAll("input, select, textarea")).some((input) => {
+          if (input === orderInput(row) || input.type === "hidden" || /-DELETE$/.test(input.name)) return false;
+          if (input.type === "checkbox" || input.type === "radio") return input.checked !== input.defaultChecked;
+          if (input.tagName === "SELECT") return Array.from(input.options).some((o) => o.selected !== o.defaultSelected);
+          return input.value !== input.defaultValue;
+        });
+      const renumber = () => {
+        let n = 0;
+        rows().forEach((row) => {
+          const input = orderInput(row);
+          if (input && filledIn(row)) input.value = String(++n);
+        });
+      };
+      group.classList.add("pa-sortable");
+      group.querySelectorAll(".column-" + field + ", .field-" + field).forEach((cell) => cell.classList.add("pa-col-hidden"));
+      const place = (row) => (tabular ? row.querySelector("td.original") || row.cells[0] : row.querySelector("h3") || row);
+      const add = makeSortable(rows, place, renumber, strings.move || "Move");
+      // Rows added with "Add another".
+      document.addEventListener("formset:added", (event) => {
+        const row = event.target;
+        if (row && row.matches && row.matches(selector) && group.contains(row)) {
+          row.querySelectorAll(".field-" + field).forEach((cell) => cell.classList.add("pa-col-hidden"));
+          add(row);
+        }
+      });
+      const form = group.closest("form");
+      if (form) form.addEventListener("submit", renumber);
+    });
+  }
+
   // ------------------------------------------------ picker dismissal
   // Django 6 opens the calendar and clock as modal <dialog>s and only
   // closes them on Escape or Cancel. A click outside one lands on the
@@ -799,6 +1079,10 @@
     initModals();
     initTabs();
     initFilters();
+    initRows();
+    initColumns();
+    initSortableList();
+    initSortableInlines();
   }
 
   if (document.readyState === "loading") {

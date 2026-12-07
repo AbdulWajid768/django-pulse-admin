@@ -120,6 +120,7 @@ class Command(BaseCommand):
                 price=Decimal(price),
                 in_stock=rng.random() > 0.15,
                 created_at=when(400, 1),
+                position=(i + 1) * 10,
             )
             for i, (name, cat, price) in enumerate(PRODUCTS)
         ]

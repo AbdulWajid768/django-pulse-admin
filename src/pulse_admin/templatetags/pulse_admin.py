@@ -235,6 +235,21 @@ def pulse_page_info(cl):
     }
 
 
+@register.simple_tag
+def pulse_rows(cl):
+    """The paginator's "Rows" menu: ``{"choices", "current", "cookie"}``, or
+    None for a ModelAdmin without PulseModelAdminMixin, without choices, or
+    a list too short to need it."""
+    choices = getattr(cl.model_admin, "get_pulse_per_page_choices", lambda: [])()
+    if not choices or cl.result_count <= choices[0]:
+        return None
+    return {
+        "choices": choices,
+        "current": cl.list_per_page,
+        "cookie": cl.model_admin.pulse_per_page_cookie,
+    }
+
+
 def _as_list(value):
     return value if isinstance(value, (list, tuple)) else [value]
 

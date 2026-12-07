@@ -1,9 +1,12 @@
-{% load admin_list i18n pulse_admin %}{% pulse_page_info cl as info %}
+{% load admin_list i18n pulse_admin %}{% pulse_page_info cl as info %}{% pulse_rows cl as rows %}
 <nav class="paginator pa-paginator" aria-labelledby="pagination">
   <h2 id="pagination" class="visually-hidden">{% blocktranslate with name=cl.opts.verbose_name_plural %}Pagination {{ name }}{% endblocktranslate %}</h2>
   <p class="pa-page-summary">
     <span class="pa-page-range">{% if info.pages > 1 %}{% blocktranslate with start=info.start end=info.end total=info.total name=info.name %}<strong>{{ start }}–{{ end }}</strong> of <strong>{{ total }}</strong> {{ name }}{% endblocktranslate %}{% else %}<strong>{{ info.total }}</strong> {{ info.name }}{% endif %}</span>
     {% if show_all_url %}<a href="{{ show_all_url }}" class="showall">{% translate 'Show all' %}</a>{% endif %}
+    {% if rows %}{# Shown by pulse.js, which keeps the choice in a cookie and reloads. No name, so the actions form never sends it. #}
+    <label class="pa-rows" hidden>{% translate "Rows" %} <select data-pulse-rows="{{ rows.cookie }}" aria-label="{% translate 'Rows per page' %}">{% for n in rows.choices %}<option value="{{ n }}"{% if n == rows.current %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    {% endif %}
   </p>
   {% if pagination_required %}
   <div class="pa-page-controls">

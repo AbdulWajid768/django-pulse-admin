@@ -52,7 +52,7 @@ const MENU = `<details class="pa-user-menu" open><summary>me</summary><div class
 
 async function setup(
   body,
-  { storage = {}, fetchImpl, brokenStorage = false, platform = "Linux x86_64", before } = {}
+  { storage = {}, fetchImpl, brokenStorage = false, platform = "Linux x86_64", before, url = "http://localhost/admin/" } = {}
 ) {
   const virtualConsole = new VirtualConsole(); // swallow jsdom "not implemented" noise
   const navigations = []; // jsdom can't navigate; it reports each attempt instead
@@ -60,7 +60,7 @@ async function setup(
     if (/navigation/.test(error.message)) navigations.push(error);
   });
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${body}</body></html>`, {
-    url: "http://localhost/admin/",
+    url,
     runScripts: "outside-only",
     pretendToBeVisual: true,
     virtualConsole,
@@ -887,4 +887,190 @@ test("the language picker submits when it changes", async () => {
   select.value = "fr";
   select.dispatchEvent(new window.Event("change"));
   assert.equal(submitted, 1);
+});
+
+// ------------------------------------------------- change list extras
+
+const RESULTS = `
+  <div id="toolbar"><form><div><input id="searchbar"></div></form></div>
+  <table id="result_list"><thead><tr>
+    <th class="action-checkbox-column"><input type="checkbox"></th>
+    <th class="sortable column-title">Title</th><th class="column-position">Position</th><th class="column-note">Note</th>
+  </tr></thead><tbody>
+    <tr><td class="action-checkbox"><input class="action-select" value="1"></td><th class="field-title">A</th><td>10</td><td>x</td></tr>
+    <tr><td class="action-checkbox"><input class="action-select" value="2"></td><th class="field-title">B</th><td>20</td><td>y</td></tr>
+    <tr><td class="action-checkbox"><input class="action-select" value="3"></td><th class="field-title">C</th><td>30</td><td>z</td></tr>
+  </tbody></table>
+  <span id="pulse-i18n" data-user="7"></span>`;
+
+const onModel = (window) => (window.document.body.className = "app-shop model-step change-list");
+
+test("columns can be hidden and are remembered per user and model", async () => {
+  const window = await setup(RESULTS, { before: onModel });
+  const doc = window.document;
+  const button = doc.querySelector(".pa-columns-toggle");
+  const menu = doc.querySelector(".pa-columns-menu");
+  assert.equal(menu.hidden, true);
+  button.click();
+  assert.equal(menu.hidden, false);
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  const boxes = [...menu.querySelectorAll("input")];
+  assert.deepEqual(boxes.map((b) => b.value), ["title", "position", "note"]);
+  boxes[2].checked = false;
+  boxes[2].dispatchEvent(new window.Event("change"));
+  const hiddenCells = [...doc.querySelectorAll(".pa-col-hidden")].map((c) => c.textContent);
+  assert.deepEqual(hiddenCells, ["Note", "x", "y", "z"]);
+  assert.equal(window.localStorage.getItem("pulse.columns.7.shop.step"), '["note"]');
+  assert.ok(button.classList.contains("pa-active"));
+  // The last visible column can't be unticked.
+  boxes[1].checked = false;
+  boxes[1].dispatchEvent(new window.Event("change"));
+  assert.equal(boxes[0].disabled, true);
+  // A click outside closes the menu; Escape does too.
+  doc.body.click();
+  assert.equal(menu.hidden, true);
+  button.click();
+  key(window, boxes[0], "Escape");
+  assert.equal(menu.hidden, true);
+  // Show all brings every column back.
+  menu.querySelector(".pa-columns-reset").click();
+  assert.equal(doc.querySelectorAll(".pa-col-hidden").length, 0);
+
+  const again = await setup(RESULTS, { before: onModel, storage: { "pulse.columns.7.shop.step": '["position"]' } });
+  assert.deepEqual([...again.document.querySelectorAll(".pa-col-hidden")].map((c) => c.textContent), ["Position", "10", "20", "30"]);
+  // Saved state that hides everything, or isn't a list, is ignored.
+  for (const saved of ['["title","position","note"]', "{}", "nope"]) {
+    const w = await setup(RESULTS, { before: onModel, storage: { "pulse.columns.7.shop.step": saved } });
+    assert.equal(w.document.querySelectorAll(".pa-col-hidden").length, 0, saved);
+  }
+});
+
+test("no column menu for one column or no table", async () => {
+  const one = await setup(`<div id="toolbar"><form><div></div></form></div><table id="result_list"><thead><tr><th class="column-a">A</th><th>x</th></tr></thead></table>`);
+  assert.equal(one.document.querySelector(".pa-columns"), null);
+  const none = await setup(`<div id="toolbar"><form><div></div></form></div>`);
+  assert.equal(none.document.querySelector(".pa-columns"), null);
+});
+
+test("the rows menu stores a cookie and reloads from page one", async () => {
+  const window = await setup(`<label class="pa-rows" hidden><select data-pulse-rows="pulse_rows_shop_order"><option>25</option><option>50</option></select></label>`, {
+    url: "http://localhost/admin/shop/order/?p=3&q=tea",
+  });
+  const select = window.document.querySelector("select");
+  assert.equal(select.closest("label").hidden, false);
+  select.value = "50";
+  select.dispatchEvent(new window.Event("change"));
+  assert.match(window.document.cookie, /pulse_rows_shop_order=50/);
+  assert.equal(window.navigations.length, 1);
+});
+
+function rect(row, top) {
+  row.getBoundingClientRect = () => ({ top, bottom: top + 20, height: 20 });
+}
+
+function drag(window, handle, y) {
+  handle.dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+  window.document.dispatchEvent(new window.MouseEvent("pointermove", { bubbles: true, clientY: y }));
+  window.document.dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true }));
+}
+
+const SORTABLE = RESULTS + `<script type="application/json" id="pulse-sortable">{"url": "/admin/shop/step/pulse-reorder/", "ids": ["1", "2", "3"], "csrf": "tok"}</script>`;
+
+test("change list rows can be dragged and the order is saved", async () => {
+  const posts = [];
+  const window = await setup(SORTABLE, {
+    fetchImpl: (url, options) => {
+      posts.push([url, options.headers["X-CSRFToken"], options.body.getAll("ids")]);
+      return Promise.resolve({ ok: true });
+    },
+  });
+  const doc = window.document;
+  const order = () => [...doc.querySelectorAll("#result_list tbody th")].map((th) => th.textContent.trim());
+  const rows = [...doc.querySelectorAll("#result_list tbody tr")];
+  rows.forEach((row, i) => rect(row, i * 20));
+  const handles = doc.querySelectorAll(".pa-drag");
+  assert.equal(handles.length, 3);
+  assert.equal(handles[0].parentNode.className, "field-title"); // after the checkbox cell
+  // Drag A onto the lower half of C.
+  drag(window, handles[0], 55);
+  assert.deepEqual(order(), ["B", "C", "A"]);
+  await tick();
+  assert.deepEqual(posts, [["/admin/shop/step/pulse-reorder/", "tok", ["2", "3", "1"]]]);
+  assert.equal(doc.querySelector(".pa-toast-success").textContent, "Order saved");
+  // Keyboard: A up one.
+  key(window, handles[0], "ArrowUp");
+  assert.deepEqual(order(), ["B", "A", "C"]);
+  key(window, doc.querySelectorAll(".pa-drag")[0], "ArrowUp"); // B is first: nothing happens
+  key(window, handles[0], "Enter");
+  assert.equal(posts.length, 2);
+  // A drop that ends where it began, or a right click, saves nothing.
+  drag(window, handles[0], 500);
+  handles[0].dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true, button: 2 }));
+  await tick();
+  assert.equal(posts.length, 2);
+});
+
+test("a failed save puts the rows back", async () => {
+  const window = await setup(SORTABLE, { fetchImpl: () => Promise.resolve({ ok: false, status: 403 }) });
+  const doc = window.document;
+  key(window, doc.querySelectorAll(".pa-drag")[2], "ArrowUp");
+  await tick();
+  assert.deepEqual([...doc.querySelectorAll("#result_list tbody th")].map((th) => th.textContent.trim()), ["A", "B", "C"]);
+  assert.equal(doc.querySelector(".pa-toast-error").textContent, "The new order could not be saved");
+});
+
+test("sorting needs matching rows and valid data", async () => {
+  const bad = await setup(RESULTS + `<script type="application/json" id="pulse-sortable">nope</script>`);
+  assert.equal(bad.document.querySelector(".pa-drag"), null);
+  const mismatch = await setup(RESULTS + `<script type="application/json" id="pulse-sortable">{"url": "/", "ids": ["1"], "csrf": ""}</script>`);
+  assert.equal(mismatch.document.querySelector(".pa-drag"), null);
+});
+
+const INLINE = `<form id="f"><span hidden data-pulse-sortable-inline="step_set" data-field="position"></span>
+  <div id="step_set-group"><table><thead><tr><th class="column-title">Title</th><th class="column-position">Position</th></tr></thead><tbody>
+    <tr class="form-row has_original" id="step_set-0"><td class="original"></td><td class="field-title"><input name="step_set-0-title" value="One"></td><td class="field-position"><input name="step_set-0-position" value="5"></td></tr>
+    <tr class="form-row has_original" id="step_set-1"><td class="original"></td><td class="field-title"><input name="step_set-1-title" value="Two"></td><td class="field-position"><input name="step_set-1-position" value="9"></td></tr>
+    <tr class="form-row" id="step_set-2"><td class="original"></td><td class="field-title"><input name="step_set-2-title" value=""></td><td class="field-position"><input name="step_set-2-position" value="0"><input type="checkbox" name="step_set-2-DELETE"></td></tr>
+    <tr class="form-row empty-form" id="step_set-empty"><td class="original"></td><td class="field-title"><input name="step_set-__prefix__-title"></td><td class="field-position"><input name="step_set-__prefix__-position" value="0"></td></tr>
+  </tbody></table></div></form>`;
+
+test("tabular inline rows renumber their order field", async () => {
+  const window = await setup(INLINE);
+  const doc = window.document;
+  const value = (i) => doc.querySelector(`[name="step_set-${i}-position"]`).value;
+  assert.equal(doc.querySelectorAll(".pa-drag").length, 3);
+  assert.ok(doc.querySelector(".column-position").classList.contains("pa-col-hidden"));
+  key(window, doc.querySelectorAll(".pa-drag")[1], "ArrowUp"); // Two before One
+  assert.deepEqual([value(1), value(0), value(2)], ["1", "2", "0"]); // the blank row is left alone
+  // A filled-in new row is numbered on submit.
+  doc.querySelector('[name="step_set-2-title"]').value = "Three";
+  doc.getElementById("f").dispatchEvent(new window.Event("submit"));
+  assert.equal(value(2), "3");
+  // "Add another" rows get a handle too.
+  const added = doc.getElementById("step_set-empty").cloneNode(true);
+  added.className = "form-row dynamic-step_set";
+  added.id = "step_set-3";
+  doc.querySelector("#step_set-group tbody").appendChild(added);
+  added.dispatchEvent(new window.Event("formset:added", { bubbles: true }));
+  assert.ok(added.querySelector(".pa-drag"));
+  assert.ok(added.querySelector(".field-position").classList.contains("pa-col-hidden"));
+  // Events from elsewhere are ignored.
+  doc.body.dispatchEvent(new window.Event("formset:added", { bubbles: true }));
+});
+
+test("stacked inline rows get a handle in their heading", async () => {
+  const window = await setup(`<span hidden data-pulse-sortable-inline="s" data-field="pos"></span>
+    <div id="s-group"><fieldset class="module">
+      <div class="inline-related has_original"><h3>One</h3><div class="form-row field-pos"><select name="s-0-pos"><option value="1" selected>1</option><option value="2">2</option></select></div></div>
+      <div class="inline-related"><h3>New</h3><div class="form-row field-pos"><input name="s-1-pos" value=""></div><input type="checkbox" name="s-1-flag"><select name="s-1-kind"><option value="a" selected>a</option><option value="b">b</option></select></div>
+    </fieldset></div>`);
+  const doc = window.document;
+  assert.equal(doc.querySelectorAll("h3 .pa-drag").length, 2);
+  const kind = doc.querySelector('[name="s-1-kind"]');
+  kind.value = "b";
+  key(window, doc.querySelectorAll(".pa-drag")[1], "ArrowUp");
+  assert.equal(doc.querySelector('[name="s-1-pos"]').value, "1");
+  // Without inputs for the field (read-only inline), nothing happens.
+  const readonly = await setup(`<span hidden data-pulse-sortable-inline="s" data-field="pos"></span><div id="s-group"><table><tbody><tr class="form-row"><td class="original"></td></tr></tbody></table></div>`);
+  assert.equal(readonly.document.querySelector(".pa-drag"), null);
 });

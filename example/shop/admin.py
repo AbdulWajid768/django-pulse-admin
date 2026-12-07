@@ -37,6 +37,7 @@ class ProductAdmin(PulseModelAdmin):
     list_display = ["name", "sku", "category", "price", "in_stock"]
     list_filter = ["category", "in_stock"]
     search_fields = ["name", "sku"]
+    pulse_sortable = "position"  # drag rows into order
 
 
 @admin.register(Order)

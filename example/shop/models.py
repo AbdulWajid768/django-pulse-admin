@@ -29,6 +29,10 @@ class Product(models.Model):
     price = models.DecimalField(max_digits=8, decimal_places=2)
     in_stock = models.BooleanField(default=True)
     created_at = models.DateTimeField()
+    position = models.PositiveIntegerField(default=0, help_text="Drag rows to reorder.")
+
+    class Meta:
+        ordering = ["position", "name"]
 
     def __str__(self):
         return self.name

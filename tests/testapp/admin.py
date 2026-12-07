@@ -4,7 +4,7 @@ from django.contrib.auth.models import Group, User
 
 from pulse_admin.options import PulseModelAdmin, PulseModelAdminMixin
 
-from .models import Customer, Event, Order, Tag
+from .models import Customer, Event, Order, Step, Tag
 
 
 @admin.register(Customer)
@@ -25,6 +25,18 @@ class OrderAdmin(PulseModelAdmin):
     @admin.display(description="Shouty")
     def shouty(self, obj):
         return obj.reference.upper()
+
+
+@admin.register(Step)
+class StepAdmin(PulseModelAdmin):
+    list_display = ["title", "position"]
+    pulse_sortable = "position"
+
+
+class StepInline(admin.TabularInline):
+    model = Step
+    extra = 1
+    pulse_sortable = "position"
 
 
 @admin.register(Tag)

@@ -46,3 +46,17 @@ class Event(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class Step(models.Model):
+    """Ordered by hand: drag and drop on the change list and in inlines."""
+
+    customer = models.ForeignKey(Customer, null=True, blank=True, on_delete=models.CASCADE)
+    title = models.CharField(max_length=40)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position"]
+
+    def __str__(self):
+        return self.title

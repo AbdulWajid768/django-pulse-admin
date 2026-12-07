@@ -3385,6 +3385,24 @@ html:not([dir="rtl"]) .pulse .clockbox {
   -webkit-appearance: none;
 }
 
+/* Rows per page */
+.pulse .pa-rows {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pa-2);
+  color: var(--pa-muted);
+  white-space: nowrap;
+}
+
+.pulse .pa-rows[hidden] {
+  display: none;
+}
+
+.pulse .pa-rows select {
+  height: var(--pa-control-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Date hierarchy */
 .pulse .xfull ul.toplinks,
 .pulse ul.toplinks,
@@ -3436,6 +3454,153 @@ html:not([dir="rtl"]) .pulse .clockbox {
   border-radius: var(--pa-radius-sm);
   font: 500 var(--pa-text-md) / 1 var(--pa-font);
   cursor: pointer;
+}
+
+/* Column chooser */
+.pulse .pa-columns {
+  position: relative;
+  display: inline-flex;
+}
+
+.pulse .pa-density-toggle.pa-columns-toggle {
+  margin-inline-start: 0;
+}
+
+.pulse .pa-columns-toggle.pa-active {
+  color: var(--pa-brand);
+}
+
+.pulse .pa-columns-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + var(--pa-1));
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--pa-1);
+  border: 0.5px solid var(--pa-border-strong);
+  border-radius: var(--pa-radius);
+  background: color-mix(in srgb, var(--pa-surface) 96%, transparent);
+  -webkit-backdrop-filter: var(--pa-blur);
+  backdrop-filter: var(--pa-blur);
+  box-shadow: var(--pa-shadow-lg);
+}
+
+.pulse .pa-columns-menu[hidden] {
+  display: none;
+}
+
+.pulse .pa-columns-menu label {
+  display: flex;
+  align-items: center;
+  gap: var(--pa-2);
+  min-height: var(--pa-control-sm);
+  padding: 0 var(--pa-2);
+  border-radius: var(--pa-radius-xs);
+  color: var(--pa-text);
+  font-size: var(--pa-text-md);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pulse .pa-columns-menu label:hover {
+  background: var(--pa-fill);
+}
+
+.pulse .pa-columns-menu .pa-columns-reset {
+  margin-top: var(--pa-1);
+  padding: var(--pa-2);
+  border: 0;
+  border-top: 0.5px solid var(--pa-border);
+  background: none;
+  color: var(--pa-link);
+  font: 500 var(--pa-text-md) / 1 var(--pa-font);
+  text-align: start;
+  cursor: pointer;
+}
+
+.pulse .pa-col-hidden {
+  display: none !important;
+}
+
+/* Drag handles */
+.pulse .pa-drag {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 24px;
+  margin: 0 var(--pa-1) 0 calc(-1 * var(--pa-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--pa-radius-xs);
+  background: none;
+  color: var(--pa-muted);
+  vertical-align: middle;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pulse .pa-drag svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.pulse .pa-drag:hover,
+.pulse .pa-drag:focus-visible {
+  background: var(--pa-fill-2);
+  color: var(--pa-text);
+}
+
+.pulse .pa-dragging,
+.pulse .pa-dragging td,
+.pulse .pa-dragging th {
+  background: var(--pa-brand-soft, var(--pa-fill-2)) !important;
+  cursor: grabbing;
+}
+
+/* Toasts */
+.pa-toasts {
+  position: fixed;
+  inset-block-end: var(--pa-4);
+  inset-inline-end: var(--pa-4);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--pa-2);
+  pointer-events: none;
+}
+
+.pa-toast {
+  max-width: min(420px, calc(100vw - 2 * var(--pa-4)));
+  padding: var(--pa-2) var(--pa-4);
+  border: 0.5px solid var(--pa-border-strong);
+  border-inline-start: 3px solid var(--pa-info);
+  border-radius: var(--pa-radius);
+  background: color-mix(in srgb, var(--pa-surface) 96%, transparent);
+  -webkit-backdrop-filter: var(--pa-blur);
+  backdrop-filter: var(--pa-blur);
+  box-shadow: var(--pa-shadow-lg);
+  color: var(--pa-text);
+  font: 500 var(--pa-text-md) / 1.4 var(--pa-font);
+  pointer-events: auto;
+  animation: pa-toast-in 0.18s ease-out;
+}
+
+.pa-toast-success { border-inline-start-color: var(--pa-good); }
+.pa-toast-warning { border-inline-start-color: var(--pa-warn); }
+.pa-toast-error { border-inline-start-color: var(--pa-bad); }
+
+@keyframes pa-toast-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-toast { animation: none; }
 }
 
 /* -------------------------------------------------------------- dashboard */

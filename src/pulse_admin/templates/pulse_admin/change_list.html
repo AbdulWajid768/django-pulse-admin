@@ -13,4 +13,5 @@
   </div>
   {% endif %}
   {{ block.super }}
+  {% if pulse_sortable %}{{ pulse_sortable|json_script:"pulse-sortable" }}{% endif %}
 {% endblock %}
