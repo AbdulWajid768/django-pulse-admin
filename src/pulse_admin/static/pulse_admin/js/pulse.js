@@ -1,10 +1,14 @@
 /*
  * Pulse Admin — progressive enhancement. Every page works without this file;
- * it adds the command palette, chart tooltips, sidebar collapsing, a table
- * density toggle and keyboard shortcuts. No dependencies, no inline handlers.
+ * it adds the command palette, chart tooltips, sidebar collapsing, a phone
+ * drawer, a table density toggle, hover prefetching and keyboard shortcuts.
+ * No dependencies, no inline handlers.
  */
 "use strict";
 (function () {
+  // Read while the script runs: currentScript is null inside later callbacks.
+  const NONCE = (document.currentScript && document.currentScript.nonce) || "";
+
   const store = {
     get(key) {
       try {
@@ -307,6 +311,81 @@
     window.setTimeout(apply, 0);
   }
 
+  /* ------------------------------------------------------ phone drawer */
+
+  // Below 768px the sidebar toggle opens the sidebar as an overlay drawer.
+  // The click is caught before Django's nav_sidebar.js sees it, so the
+  // desktop open/closed preference it stores is left alone.
+  function initDrawer() {
+    const toggle = document.getElementById("toggle-nav-sidebar");
+    const sidebar = document.getElementById("nav-sidebar");
+    if (!toggle || !sidebar || !window.matchMedia) return;
+    const narrow = window.matchMedia("(max-width: 767px)");
+    const root = document.documentElement;
+    const isOpen = () => root.classList.contains("pa-drawer-open");
+    const setOpen = (open) => {
+      root.classList.toggle("pa-drawer-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+    };
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (toggle.contains(event.target)) {
+          if (!narrow.matches) return;
+          event.stopPropagation();
+          event.preventDefault();
+          setOpen(!isOpen());
+        } else if (isOpen() && !sidebar.contains(event.target)) {
+          setOpen(false);
+        }
+      },
+      true
+    );
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !isOpen()) return;
+      setOpen(false);
+      toggle.focus();
+    });
+    if (narrow.addEventListener) narrow.addEventListener("change", () => isOpen() && setOpen(false));
+  }
+
+  /* ---------------------------------------------------------- prefetch */
+
+  // Speculation Rules prefetch: Chromium fetches an admin page when the
+  // pointer rests on its link (or on touch start), so the click is instant.
+  // Admin pages are never_cache, which rules out <link rel=prefetch>.
+  function initPrefetch() {
+    const i18n = document.getElementById("pulse-i18n");
+    const root = i18n && i18n.dataset.prefetchRoot;
+    const Script = window.HTMLScriptElement;
+    if (!root || !Script || !Script.supports || !Script.supports("speculationrules")) return;
+    const rules = {
+      prefetch: [
+        {
+          where: {
+            and: [
+              { href_matches: { pathname: root + "*" } },
+              { not: { href_matches: [{ pathname: "*/delete/*" }, { pathname: "*/logout/*" }] } },
+              { not: { href_matches: { pathname: "*", search: "*_popup=*" } } },
+              {
+                not: {
+                  selector_matches:
+                    ".deletelink, .related-widget-wrapper-link, [target], [download], [data-pulse-no-prefetch], [data-pulse-no-prefetch] a",
+                },
+              },
+            ],
+          },
+          eagerness: "moderate",
+        },
+      ],
+    };
+    const script = document.createElement("script");
+    script.type = "speculationrules";
+    if (NONCE) script.nonce = NONCE;
+    script.textContent = JSON.stringify(rules);
+    document.head.appendChild(script);
+  }
+
   /* ------------------------------------------------------------- charts */
 
   function initCharts() {
@@ -411,13 +490,66 @@
     });
   }
 
+  // ------------------------------------------------------- page jump
+  // The paginator's "Page [n] of N" box. Enter goes to that page, keeping
+  // the filters, search and ordering; it must not submit the actions form
+  // the paginator sits in.
+  function initPageJump() {
+    document.querySelectorAll("input[data-pulse-page-jump]").forEach((input) => {
+      const label = input.closest("label");
+      if (label) label.hidden = false;
+      input.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        const max = parseInt(input.max, 10) || 1;
+        const page = Math.min(Math.max(parseInt(input.value, 10) || 1, 1), max);
+        input.value = String(page);
+        const params = new URLSearchParams(window.location.search);
+        params.set("p", String(page));
+        window.location.search = params.toString();
+      });
+    });
+  }
+
+  // ------------------------------------------------ picker dismissal
+  // Django 6 opens the calendar and clock as modal <dialog>s and only
+  // closes them on Escape or Cancel. A click outside one lands on the
+  // dialog itself (its backdrop); treat that as Cancel, through Django's
+  // own link so its state stays in step. Keyboard "clicks" (detail 0)
+  // carry no position, so they are left alone.
+  function initPickers() {
+    document.addEventListener(
+      "click",
+      (event) => {
+        const box = event.target;
+        if (!box.matches || !box.matches("dialog.calendarbox[open], dialog.clockbox[open]")) return;
+        if (event.detail === 0) return;
+        const rect = box.getBoundingClientRect();
+        const inside =
+          event.clientX >= rect.left &&
+          event.clientX <= rect.right &&
+          event.clientY >= rect.top &&
+          event.clientY <= rect.bottom;
+        if (inside) return;
+        const cancel = box.querySelector(".calendar-cancel a");
+        if (cancel) cancel.click();
+        else box.close();
+      },
+      true
+    );
+  }
+
   function init() {
     const palette = initPalette();
     initShortcuts(palette);
     initSidebar();
+    initDrawer();
+    initPrefetch();
     initCharts();
     initDensity();
     initMenus();
+    initPageJump();
+    initPickers();
   }
 
   if (document.readyState === "loading") {

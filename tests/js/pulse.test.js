@@ -50,8 +50,15 @@ const CHANGELIST = `
 
 const MENU = `<details class="pa-user-menu" open><summary>me</summary><div class="pa-menu"><a href="#">x</a></div></details><p id="outside">outside</p>`;
 
-async function setup(body, { storage = {}, fetchImpl, brokenStorage = false, platform = "Linux x86_64" } = {}) {
+async function setup(
+  body,
+  { storage = {}, fetchImpl, brokenStorage = false, platform = "Linux x86_64", before } = {}
+) {
   const virtualConsole = new VirtualConsole(); // swallow jsdom "not implemented" noise
+  const navigations = []; // jsdom can't navigate; it reports each attempt instead
+  virtualConsole.on("jsdomError", (error) => {
+    if (/navigation/.test(error.message)) navigations.push(error);
+  });
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${body}</body></html>`, {
     url: "http://localhost/admin/",
     runScripts: "outside-only",
@@ -89,8 +96,22 @@ async function setup(body, { storage = {}, fetchImpl, brokenStorage = false, pla
       this.signal.aborted = true;
     }
   };
+  window.navigations = navigations;
+  if (before) before(window);
   window.eval(SCRIPT);
   return window;
+}
+
+// A controllable matchMedia: `media.matches` flips, `media.fire()` notifies.
+function fakeMedia(matches) {
+  const listeners = [];
+  return {
+    matches,
+    addEventListener: (_name, fn) => listeners.push(fn),
+    fire() {
+      listeners.forEach((fn) => fn());
+    },
+  };
 }
 
 function key(window, target, keyName, extra = {}) {
@@ -292,6 +313,199 @@ test("a sidebar without a filter box still collapses", async () => {
   const window = await setup(SIDEBAR.replace('<input id="nav-filter">', ""));
   window.document.querySelector("[data-pulse-app-toggle]").click();
   assert.equal(window.document.querySelector("[data-pulse-app]").classList.contains("is-collapsed"), true);
+});
+
+// ---------------------------------------------------------- phone drawer
+
+const DRAWER = `<button id="toggle-nav-sidebar">≡</button>${SIDEBAR}<p id="outside">page</p>`;
+
+test("on phones the sidebar toggle opens a drawer without Django's handler", async () => {
+  const media = fakeMedia(true);
+  let djangoClicks = 0;
+  const window = await setup(DRAWER, {
+    before(w) {
+      w.matchMedia = () => media;
+      w.document.getElementById("toggle-nav-sidebar").addEventListener("click", () => djangoClicks++);
+    },
+  });
+  const root = window.document.documentElement;
+  const toggle = window.document.getElementById("toggle-nav-sidebar");
+  toggle.click();
+  assert.equal(root.classList.contains("pa-drawer-open"), true);
+  assert.equal(toggle.getAttribute("aria-expanded"), "true");
+  assert.equal(djangoClicks, 0);
+  window.document.querySelector("#nav-sidebar a").click(); // inside: stays open
+  assert.equal(root.classList.contains("pa-drawer-open"), true);
+  window.document.getElementById("outside").click();
+  assert.equal(root.classList.contains("pa-drawer-open"), false);
+  window.document.getElementById("outside").click(); // closed: nothing to do
+  toggle.click();
+  key(window, window.document.body, "a"); // other keys are ignored
+  assert.equal(root.classList.contains("pa-drawer-open"), true);
+  key(window, window.document.body, "Escape");
+  assert.equal(root.classList.contains("pa-drawer-open"), false);
+  assert.equal(window.document.activeElement, toggle);
+  key(window, window.document.body, "Escape"); // already closed
+  toggle.click();
+  media.fire(); // rotating to a wide screen closes the drawer
+  assert.equal(root.classList.contains("pa-drawer-open"), false);
+  media.fire();
+});
+
+test("on wide screens the toggle is left to Django", async () => {
+  let djangoClicks = 0;
+  const window = await setup(DRAWER, {
+    before(w) {
+      w.matchMedia = () => ({ matches: false });
+      w.document.getElementById("toggle-nav-sidebar").addEventListener("click", () => djangoClicks++);
+    },
+  });
+  window.document.getElementById("toggle-nav-sidebar").click();
+  assert.equal(djangoClicks, 1);
+  assert.equal(window.document.documentElement.classList.contains("pa-drawer-open"), false);
+});
+
+test("the drawer needs a toggle, a sidebar and matchMedia", async () => {
+  const noMedia = await setup(DRAWER, {
+    before(w) {
+      w.matchMedia = undefined;
+    },
+  });
+  noMedia.document.getElementById("toggle-nav-sidebar").click();
+  assert.equal(noMedia.document.documentElement.classList.contains("pa-drawer-open"), false);
+  await setup(SIDEBAR, { before: (w) => (w.matchMedia = () => fakeMedia(true)) });
+});
+
+// -------------------------------------------------------------- prefetch
+
+const PAGE_JUMP = `<form id="actions" method="post"><nav class="paginator">
+  <label class="pa-page-jump" hidden>Page <input type="number" min="1" max="16" value="3" data-pulse-page-jump> of 16</label>
+</nav></form>`;
+
+test("the page box appears with JS and Enter goes to the page, clamped", async () => {
+  const window = await setup(PAGE_JUMP);
+  const doc = window.document;
+  const input = doc.querySelector("[data-pulse-page-jump]");
+  assert.equal(doc.querySelector(".pa-page-jump").hidden, false);
+  let submitted = false;
+  doc.getElementById("actions").addEventListener("submit", () => (submitted = true));
+
+  input.value = "7";
+  assert.equal(key(window, input, "a").defaultPrevented, false); // other keys type as usual
+  assert.equal(window.navigations.length, 0);
+
+  input.value = "99";
+  assert.equal(key(window, input, "Enter").defaultPrevented, true); // never submits the actions form
+  assert.equal(input.value, "16");
+  assert.equal(window.navigations.length, 1);
+  assert.equal(submitted, false);
+
+  input.value = "";
+  key(window, input, "Enter");
+  assert.equal(input.value, "1");
+});
+
+test("a page box outside a label still works", async () => {
+  const window = await setup('<input type="number" data-pulse-page-jump value="0">');
+  const input = window.document.querySelector("input");
+  key(window, input, "Enter");
+  assert.equal(input.value, "1"); // no max: one page
+});
+
+const PICKER = `<dialog class="calendarbox module" open><table><tr><td><a href="#" id="day">1</a></td></tr></table>
+  <p class="calendar-cancel"><a href="#" id="cancel">Cancel</a></p></dialog>`;
+
+function clickAt(window, target, x, y, detail = 1) {
+  const event = new window.MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y, detail });
+  target.dispatchEvent(event);
+}
+
+function pickerSetup(body = PICKER) {
+  return setup(body, {
+    before(w) {
+      w.HTMLDialogElement.prototype.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 300 });
+    },
+  });
+}
+
+test("a click outside an open calendar or clock closes it through Cancel", async () => {
+  const window = await pickerSetup();
+  const doc = window.document;
+  const box = doc.querySelector("dialog");
+  let cancelled = 0;
+  doc.getElementById("cancel").addEventListener("click", () => {
+    cancelled += 1;
+    box.removeAttribute("open");
+  });
+
+  clickAt(window, doc.getElementById("day"), 150, 150); // a day: not the backdrop
+  clickAt(window, box, 150, 150); // the box's own padding
+  clickAt(window, box, 10, 10, 0); // keyboard activation has no position
+  assert.equal(cancelled, 0);
+
+  clickAt(window, box, 10, 10); // the backdrop
+  assert.equal(cancelled, 1);
+  clickAt(window, box, 10, 10); // closed now: ignored
+  assert.equal(cancelled, 1);
+});
+
+test("a picker without a Cancel link is closed directly", async () => {
+  const window = await pickerSetup('<dialog class="clockbox" open></dialog>');
+  const box = window.document.querySelector("dialog");
+  let closed = false;
+  box.close = () => (closed = true);
+  clickAt(window, box, 500, 500);
+  assert.equal(closed, true);
+  clickAt(window, window.document, 500, 500); // the document itself has no matches()
+});
+
+const PREFETCH = `<span id="pulse-i18n" data-prefetch-root="/admin/"></span>`;
+
+function speculation(supported) {
+  return (w) => {
+    w.HTMLScriptElement.supports = (type) => supported && type === "speculationrules";
+  };
+}
+
+test("speculation rules prefetch admin links, skipping risky ones", async () => {
+  const window = await setup(PREFETCH, { before: speculation(true) });
+  const script = window.document.querySelector('script[type="speculationrules"]');
+  const rules = JSON.parse(script.textContent);
+  const rule = rules.prefetch[0];
+  assert.equal(rule.eagerness, "moderate");
+  assert.deepEqual(rule.where.and[0], { href_matches: { pathname: "/admin/*" } });
+  const text = script.textContent;
+  for (const needle of ["*/delete/*", "*/logout/*", "_popup", ".deletelink", "[data-pulse-no-prefetch]"]) {
+    assert.ok(text.includes(needle), needle);
+  }
+  assert.equal(script.nonce, "");
+});
+
+test("the speculation rules script carries the page's CSP nonce", async () => {
+  const window = await setup(PREFETCH, {
+    before(w) {
+      speculation(true)(w);
+      const loader = w.document.createElement("script");
+      loader.nonce = "abc123";
+      Object.defineProperty(w.document, "currentScript", { value: loader, configurable: true });
+    },
+  });
+  assert.equal(window.document.querySelector('script[type="speculationrules"]').nonce, "abc123");
+});
+
+test("no prefetch when disabled or unsupported", async () => {
+  const unsupported = await setup(PREFETCH, { before: speculation(false) });
+  assert.equal(unsupported.document.querySelector('script[type="speculationrules"]'), null);
+  const noApi = await setup(PREFETCH, {
+    before(w) {
+      w.HTMLScriptElement.supports = undefined;
+    },
+  });
+  assert.equal(noApi.document.querySelector('script[type="speculationrules"]'), null);
+  const off = await setup(`<span id="pulse-i18n"></span>`, { before: speculation(true) });
+  assert.equal(off.document.querySelector('script[type="speculationrules"]'), null);
+  const bare = await setup("", { before: speculation(true) });
+  assert.equal(bare.document.querySelector('script[type="speculationrules"]'), null);
 });
 
 // ---------------------------------------------------------------- charts
