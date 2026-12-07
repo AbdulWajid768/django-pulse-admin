@@ -129,6 +129,39 @@ def test_reorder_rejects_bad_requests(admin_client, steps, monkeypatch):
     )
 
 
+def test_reorder_checks_each_row(admin_client, steps, monkeypatch):
+    # An object-level permission check that refuses one row refuses them all.
+    original = StepAdmin.has_change_permission
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and obj.pk == steps[0].pk:
+            return False
+        return original(self, request, obj)
+
+    monkeypatch.setattr(StepAdmin, "has_change_permission", has_change_permission)
+    response = admin_client.post(REORDER, {"ids": [steps[1].pk, steps[0].pk]})
+    assert response.status_code == 403
+    assert Step.objects.get(pk=steps[0].pk).position == 10
+
+
+def test_custom_changelist_is_kept(admin_client, data, monkeypatch):
+    from django.contrib.admin.views.main import ChangeList
+
+    from pulse_admin.options import PulseChangeList, pulse_changelist
+
+    class TreeChangeList(ChangeList):
+        tree = True
+
+    monkeypatch.setattr(
+        "django.contrib.admin.ModelAdmin.get_changelist", lambda self, request, **kw: TreeChangeList
+    )
+    admin_client.cookies[ROWS] = "25"
+    cl = admin_client.get("/admin/testapp/order/").context["cl"]
+    assert isinstance(cl, TreeChangeList) and isinstance(cl, PulseChangeList)
+    assert pulse_changelist(TreeChangeList) is type(cl)  # built once
+    assert pulse_changelist(type(cl)) is type(cl)
+
+
 def test_reorder_needs_csrf(steps, superuser):
     from django.test import Client
 

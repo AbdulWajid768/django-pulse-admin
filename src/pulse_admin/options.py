@@ -28,6 +28,18 @@ class PulseChangeList(ChangeList):
         super().get_results(request)
 
 
+_changelists: dict[type, type] = {ChangeList: PulseChangeList}
+
+
+def pulse_changelist(base: type) -> type:
+    """``base`` with Pulse's rows-per-page support mixed in (cached)."""
+    if issubclass(base, PulseChangeList):
+        return base
+    if base not in _changelists:
+        _changelists[base] = type(f"Pulse{base.__name__}", (PulseChangeList, base), {})
+    return _changelists[base]
+
+
 class PulseModelAdminMixin:
     """Mix into any ``ModelAdmin`` (``UserAdmin`` included) for Pulse features.
 
@@ -62,7 +74,9 @@ class PulseModelAdminMixin:
         ]
 
     def get_changelist(self, request, **kwargs):
-        return PulseChangeList
+        # Extend whatever ChangeList the admin would use, so a custom one
+        # (from the project or another package) keeps working.
+        return pulse_changelist(super().get_changelist(request, **kwargs))
 
     def changelist_view(self, request, extra_context=None):
         response = super().changelist_view(request, extra_context)
@@ -138,6 +152,8 @@ class PulseModelAdminMixin:
             if len(rows) != len(ids):
                 return HttpResponseBadRequest("unknown ids")
             objects = [rows[pk] for pk in ids]
+            if not all(self.has_change_permission(request, obj) for obj in objects):
+                raise PermissionDenied
             slots = sorted(getattr(obj, field) or 0 for obj in objects)
             if len(set(slots)) != len(slots):  # ties: number them from the lowest
                 slots = list(range(slots[0], slots[0] + len(slots)))
