@@ -602,3 +602,167 @@ test("initialises after DOMContentLoaded when loaded early", async () => {
   dom.window.document.dispatchEvent(new dom.window.Event("DOMContentLoaded"));
   assert.ok(dom.window.document.querySelector(".pa-density-toggle"));
 });
+
+// ------------------------------------------------- related-object dialogs
+
+const RELATED = `
+  <select id="id_customer"></select>
+  <a id="add_id_customer" class="related-widget-wrapper-link" title="Add another customer" href="/admin/shop/customer/add/?_popup=1">+</a>
+  <input id="id_owner"><a id="lookup_id_owner" class="related-lookup" href="/admin/auth/user/?_to_field=id"></a>
+  <span id="pulse-i18n" data-related-modals data-close="Close"></span>`;
+
+// Records the handlers pulse.js binds through django.jQuery(document).on().
+function fakeDjango(window) {
+  const handlers = {};
+  window.django = { jQuery: () => ({ on: (name, fn) => (handlers[name] = fn) }) };
+  window.calls = [];
+  for (const name of ["dismissAddRelatedObjectPopup", "dismissRelatedLookupPopup", "showRelatedObjectPopup", "showRelatedObjectLookupPopup"]) {
+    window[name] = (...args) => window.calls.push([name, ...args]);
+  }
+  window.handlers = handlers;
+}
+
+function fire(window, name, target, href) {
+  const event = { target, href, prevented: false, preventDefault() { this.prevented = true; } };
+  window.handlers[name](event);
+  return event;
+}
+
+function loadFrame(window, frame, doc) {
+  Object.defineProperty(frame, "contentDocument", { value: doc, configurable: true });
+  frame.dispatchEvent(new window.Event("load"));
+}
+
+test("related add opens in a dialog named like Django's popup window", async () => {
+  const window = await setup(RELATED, { before: fakeDjango });
+  const link = window.document.getElementById("add_id_customer");
+  const event = fire(window, "django:show-related", link, link.href);
+  assert.equal(event.prevented, true);
+  const dialog = window.document.querySelector("dialog.pa-modal");
+  assert.equal(dialog.open, true);
+  const frame = dialog.querySelector("iframe");
+  assert.equal(frame.name, "id_customer__1");
+  assert.equal(frame.getAttribute("src"), "http://localhost/admin/shop/customer/add/?_popup=1");
+  assert.equal(dialog.querySelector(".pa-modal-title").textContent, "Add another customer");
+  assert.equal(dialog.querySelector(".pa-modal-close").getAttribute("aria-label"), "Close");
+
+  const inner = new window.DOMParser().parseFromString(
+    "<title>Add customer | Acme</title><div id='content'><h1>Add customer</h1></div>", "text/html");
+  loadFrame(window, frame, inner);
+  assert.equal(dialog.querySelector(".pa-modal-title").textContent, "Add customer");
+  assert.equal(dialog.getAttribute("aria-label"), "Add customer");
+
+  // Django's dismiss function runs, then the dialog goes away.
+  window.dismissAddRelatedObjectPopup(frame.contentWindow, "7", "New");
+  assert.deepEqual(window.calls[0].slice(2), ["7", "New"]);
+  assert.equal(window.document.querySelector("dialog.pa-modal"), null);
+});
+
+test("raw-id lookups open in a dialog with _popup", async () => {
+  const window = await setup(RELATED, { before: fakeDjango });
+  const link = window.document.getElementById("lookup_id_owner");
+  assert.equal(fire(window, "django:lookup-related", link).prevented, true);
+  const frame = window.document.querySelector("dialog.pa-modal iframe");
+  assert.equal(frame.name, "id_owner__1");
+  assert.equal(frame.getAttribute("src"), "http://localhost/admin/auth/user/?_to_field=id&_popup=1");
+  // A title-less page keeps the link's label.
+  loadFrame(window, frame, new window.DOMParser().parseFromString("<p>x</p>", "text/html"));
+  window.dismissRelatedLookupPopup({}, "3"); // another window: dialog stays
+  assert.ok(window.document.querySelector("dialog.pa-modal"));
+  window.document.querySelector(".pa-modal-close").click();
+  assert.equal(window.document.querySelector("dialog.pa-modal"), null);
+});
+
+test("a frame that can't load falls back to Django's popup window", async () => {
+  const window = await setup(RELATED, { before: fakeDjango });
+  const add = window.document.getElementById("add_id_customer");
+  fire(window, "django:show-related", add, add.href);
+  loadFrame(window, window.document.querySelector(".pa-modal iframe"), null);
+  assert.equal(window.document.querySelector("dialog.pa-modal"), null);
+  assert.deepEqual(window.calls, [["showRelatedObjectPopup", add]]);
+
+  const lookup = window.document.getElementById("lookup_id_owner");
+  fire(window, "django:lookup-related", lookup);
+  const frame = window.document.querySelector(".pa-modal iframe");
+  Object.defineProperty(frame, "contentDocument", { get() { throw new Error("blocked"); } });
+  frame.dispatchEvent(new window.Event("load"));
+  assert.deepEqual(window.calls[1], ["showRelatedObjectLookupPopup", lookup]);
+});
+
+test("dialogs close on Escape and on a backdrop click", async () => {
+  const window = await setup(RELATED, { before: fakeDjango });
+  const link = window.document.getElementById("add_id_customer");
+  fire(window, "django:show-related", link, link.href);
+  let dialog = window.document.querySelector("dialog.pa-modal");
+  dialog.dispatchEvent(new window.Event("cancel"));
+  assert.equal(window.document.querySelector("dialog.pa-modal"), null);
+
+  fire(window, "django:show-related", link, link.href);
+  dialog = window.document.querySelector("dialog.pa-modal");
+  dialog.querySelector(".pa-modal-head").dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail: 1 }));
+  dialog.dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail: 0 })); // keyboard
+  assert.ok(window.document.querySelector("dialog.pa-modal"));
+  dialog.dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail: 1 }));
+  assert.equal(window.document.querySelector("dialog.pa-modal"), null);
+});
+
+test("events without a link or URL are left to Django", async () => {
+  const window = await setup(RELATED, { before: fakeDjango });
+  assert.equal(fire(window, "django:show-related", window.document.body, "/x/").prevented, false);
+  assert.equal(fire(window, "django:show-related", window.document.getElementById("add_id_customer")).prevented, false);
+  assert.equal(fire(window, "django:lookup-related", null).prevented, false);
+  const bare = window.document.createElement("a");
+  bare.id = "lookup_id_x";
+  assert.equal(fire(window, "django:lookup-related", bare).prevented, false);
+});
+
+test("dialogs stay off without the flag, jQuery or dialog support, and in popups", async () => {
+  const off = await setup(RELATED.replace("data-related-modals", ""), { before: fakeDjango });
+  assert.deepEqual(off.handlers, {});
+  const noJq = await setup(RELATED);
+  assert.equal(noJq.document.querySelector("dialog.pa-modal"), null);
+  const popup = await setup(RELATED + `<input name="_popup" value="1">`, { before: fakeDjango });
+  assert.deepEqual(popup.handlers, {});
+  const old = await setup(RELATED, {
+    before(window) {
+      fakeDjango(window);
+      delete window.HTMLDialogElement.prototype.showModal;
+    },
+  });
+  assert.deepEqual(old.handlers, {});
+  const noStrings = await setup(`<a id="add_id_x"></a>`, { before: fakeDjango });
+  assert.deepEqual(noStrings.handlers, {});
+  const partial = await setup(RELATED, {
+    before(window) {
+      fakeDjango(window);
+      delete window.dismissRelatedLookupPopup;
+    },
+  });
+  assert.equal(partial.dismissRelatedLookupPopup, undefined);
+});
+
+function framedSetup(attribute, script = SCRIPT) {
+  const dom = new JSDOM(`<!DOCTYPE html><html><body></body></html>`, { runScripts: "outside-only" });
+  const frame = dom.window.document.createElement("iframe");
+  if (attribute) frame.setAttribute("data-pulse-modal-frame", "");
+  Object.defineProperty(dom.window, "frameElement", { value: frame, configurable: true });
+  Object.defineProperty(dom.window, "opener", { value: null, writable: true, configurable: true });
+  dom.window.eval(script);
+  return dom.window;
+}
+
+test("a page inside a Pulse dialog uses its parent as opener", () => {
+  const FRAME = fs.readFileSync(
+    path.join(__dirname, "../../src/pulse_admin/static/pulse_admin/js/frame.js"), "utf8");
+  for (const script of [SCRIPT, FRAME]) {
+    const window = framedSetup(true, script);
+    assert.equal(window.opener, window.parent);
+    assert.equal(framedSetup(false, script).opener, null);
+  }
+  // A cross-origin parent throws on frameElement: nothing happens.
+  for (const script of [SCRIPT, FRAME]) {
+    const dom = new JSDOM(`<!DOCTYPE html><html><body></body></html>`, { runScripts: "outside-only" });
+    Object.defineProperty(dom.window, "frameElement", { get() { throw new Error("cross-origin"); } });
+    dom.window.eval(script);
+  }
+});

@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 
 from django import template
+from django.conf import settings
 from django.contrib.admin.views.main import PAGE_VAR
 from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
@@ -40,6 +41,17 @@ def _asset_url(value):
     if value.startswith(("http://", "https://", "/", "data:")):
         return value
     return static(value)
+
+
+def _frames_allowed(context) -> bool:
+    """Whether admin popups may load in an iframe on this page: always on a
+    PulseAdminSite (it sends SAMEORIGIN), otherwise only when the project's
+    clickjacking settings allow same-origin frames."""
+    if context.get("pulse_site"):
+        return True
+    if str(getattr(settings, "X_FRAME_OPTIONS", "DENY")).upper() == "SAMEORIGIN":
+        return True
+    return "django.middleware.clickjacking.XFrameOptionsMiddleware" not in settings.MIDDLEWARE
 
 
 def _current_app(context) -> str:
@@ -78,6 +90,7 @@ def pulse_config(context) -> dict:
         "palette": bool(conf.get("COMMAND_PALETTE")),
         "search_url": search_url,
         "search_min_length": conf.get("SEARCH_MIN_LENGTH"),
+        "modals": bool(conf.get("RELATED_MODALS")) and _frames_allowed(context),
         "prefetch_root": reverse(f"{namespace}:index") if conf.get("PREFETCH") else None,
     }
     if request is not None:

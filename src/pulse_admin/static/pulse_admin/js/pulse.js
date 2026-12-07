@@ -1,13 +1,25 @@
 /*
  * Pulse Admin — progressive enhancement. Every page works without this file;
  * it adds the command palette, chart tooltips, sidebar collapsing, a phone
- * drawer, a table density toggle, hover prefetching and keyboard shortcuts.
+ * drawer, a table density toggle, hover prefetching, related-object dialogs
+ * and keyboard shortcuts.
  * No dependencies, no inline handlers.
  */
 "use strict";
 (function () {
   // Read while the script runs: currentScript is null inside later callbacks.
   const NONCE = (document.currentScript && document.currentScript.nonce) || "";
+
+  // A page shown in Pulse's related-object dialog has no window.opener;
+  // Django's lookup links call opener.dismiss…(), so point it at the parent.
+  try {
+    const frame = window.frameElement;
+    if (frame && !window.opener && frame.hasAttribute("data-pulse-modal-frame")) {
+      window.opener = window.parent;
+    }
+  } catch (e) {
+    /* cross-origin parent: not ours */
+  }
 
   const store = {
     get(key) {
@@ -539,6 +551,121 @@
     );
   }
 
+  // --------------------------------------------- related-object dialogs
+  // Django opens "add", "change", "delete" and raw-id lookups in popup
+  // windows. It fires a cancellable jQuery event first (django:show-related,
+  // django:lookup-related); Pulse cancels it and loads the same URL in a
+  // <dialog> iframe named as Django would name the window, so Django's own
+  // dismiss…Popup() functions find the field. They call win.close(), which
+  // does nothing for a frame, so each is wrapped to close the dialog too.
+  // If the frame can't load (X-Frame-Options), Pulse falls back to Django's
+  // popup window.
+  function initModals() {
+    const strings = document.getElementById("pulse-i18n");
+    const jq = window.django && window.django.jQuery;
+    if (!strings || !("relatedModals" in strings.dataset) || !jq) return;
+    if (document.getElementsByName("_popup").length) return; // nested: real windows
+    const proto = window.HTMLDialogElement && window.HTMLDialogElement.prototype;
+    if (!proto || typeof proto.showModal !== "function") return;
+    const open = [];
+
+    function closeFor(win) {
+      open.slice().forEach((entry) => {
+        if (entry.frame.contentWindow === win) entry.close();
+      });
+    }
+
+    [
+      "dismissAddRelatedObjectPopup",
+      "dismissChangeRelatedObjectPopup",
+      "dismissDeleteRelatedObjectPopup",
+      "dismissRelatedLookupPopup",
+    ].forEach((name) => {
+      const original = window[name];
+      if (typeof original !== "function") return;
+      window[name] = function (win) {
+        const result = original.apply(this, arguments);
+        closeFor(win);
+        return result;
+      };
+    });
+
+    function show(link, href, name, fallback) {
+      const dialog = el("dialog", "pa-modal");
+      dialog.setAttribute("aria-label", link.title || link.textContent.trim() || name);
+      const head = el("div", "pa-modal-head");
+      const title = el("span", "pa-modal-title", link.title || "");
+      const close = el("button", "pa-icon-button pa-modal-close", "×");
+      close.type = "button";
+      close.setAttribute("aria-label", strings.dataset.close || "Close");
+      head.appendChild(title);
+      head.appendChild(close);
+      const frame = el("iframe", "pa-modal-frame");
+      frame.name = name;
+      frame.setAttribute("data-pulse-modal-frame", "");
+      frame.title = link.title || name;
+      dialog.appendChild(head);
+      dialog.appendChild(frame);
+      document.body.appendChild(dialog);
+
+      const entry = {
+        frame,
+        close() {
+          const at = open.indexOf(entry);
+          if (at !== -1) open.splice(at, 1);
+          if (dialog.open) dialog.close();
+          dialog.remove();
+        },
+      };
+      open.push(entry);
+      close.addEventListener("click", () => entry.close());
+      dialog.addEventListener("cancel", () => entry.close());
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog && event.detail !== 0) entry.close();
+      });
+      frame.addEventListener("load", () => {
+        let doc = null;
+        try {
+          doc = frame.contentDocument;
+        } catch (e) {
+          doc = null;
+        }
+        if (!doc || !doc.body) {
+          // Blocked by X-Frame-Options or a CSP: use a real window instead.
+          entry.close();
+          fallback();
+          return;
+        }
+        const heading = doc.querySelector("#content h1, title");
+        if (heading && heading.textContent.trim()) {
+          title.textContent = heading.textContent.trim().split(" | ")[0];
+          dialog.setAttribute("aria-label", title.textContent);
+        }
+      });
+      frame.src = href;
+      dialog.showModal();
+      return dialog;
+    }
+
+    const doc = jq(document);
+    doc.on("django:show-related", (event) => {
+      const link = event.target;
+      if (!link || !link.id || !event.href) return;
+      event.preventDefault();
+      const name = link.id.replace(/^(change|add|delete)_/, "") + "__1";
+      show(link, event.href, name, () => window.showRelatedObjectPopup(link));
+    });
+    doc.on("django:lookup-related", (event) => {
+      const link = event.target;
+      if (!link || !link.id || !link.href) return;
+      event.preventDefault();
+      const url = new URL(link.href, window.location.href);
+      url.searchParams.set("_popup", "1");
+      const name = link.id.replace(/^lookup_/, "") + "__1";
+      show(link, url.toString(), name, () => window.showRelatedObjectLookupPopup(link));
+    });
+  }
+
   function init() {
     const palette = initPalette();
     initShortcuts(palette);
@@ -550,6 +677,7 @@
     initMenus();
     initPageJump();
     initPickers();
+    initModals();
   }
 
   if (document.readyState === "loading") {

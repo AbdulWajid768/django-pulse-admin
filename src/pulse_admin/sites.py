@@ -3,7 +3,10 @@ per-model insights and CSV export."""
 
 from __future__ import annotations
 
+import functools
+
 from django.contrib import admin
+from django.contrib.admin.options import IS_POPUP_VAR
 from django.http import Http404, JsonResponse
 from django.template.response import TemplateResponse
 from django.urls import path
@@ -65,6 +68,27 @@ class PulseAdminSite(admin.AdminSite):
     @index_title.setter
     def index_title(self, value):
         self.__dict__["index_title"] = value
+
+    # Views shared by every page -----------------------------------------
+
+    def admin_view(self, view, cacheable=False):
+        """Let popups (``?_popup=1``) be framed by the admin's own pages, so
+        related objects open in an in-page dialog. Responses that already
+        set ``X-Frame-Options`` keep theirs."""
+
+        @functools.wraps(view)
+        def framed(request, *args, **kwargs):
+            response = view(request, *args, **kwargs)
+            if (IS_POPUP_VAR in request.GET or IS_POPUP_VAR in request.POST) and conf.get(
+                "RELATED_MODALS"
+            ):
+                response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+            return response
+
+        return super().admin_view(framed, cacheable)
+
+    def each_context(self, request):
+        return {**super().each_context(request), "pulse_site": True}
 
     # URLs -----------------------------------------------------------------
 

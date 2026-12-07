@@ -75,6 +75,9 @@ DEFAULTS: dict[str, Any] = {
     "SEARCH_MIN_LENGTH": 2,
     # Prefetch admin pages on hover (Speculation Rules) for near-instant clicks.
     "PREFETCH": True,
+    # Forms: open "add", "change", "delete" and raw-id lookups for related
+    # objects in an in-page dialog instead of a popup window.
+    "RELATED_MODALS": True,
     # Change list
     "SHOW_INSIGHTS": True,
     "CSV_EXPORT_MAX_ROWS": None,
