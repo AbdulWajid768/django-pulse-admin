@@ -5,8 +5,10 @@ import hashlib
 from pathlib import Path
 
 from django import template
+from django.contrib.admin.views.main import PAGE_VAR
 from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
+from django.utils.formats import number_format
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.text import capfirst
@@ -167,6 +169,33 @@ def pulse_filter_chips(cl):
             }
         )
     return chips
+
+
+@register.simple_tag
+def pulse_page_info(cl):
+    """Where the change list's current page sits: its row range and the
+    first / previous / next / last page links (None at either end)."""
+    paged = cl.multi_page and not (cl.show_all and cl.can_show_all)
+    count = cl.result_count
+    page, pages = (cl.page_num, cl.paginator.num_pages) if paged else (1, 1)
+    start = (page - 1) * cl.list_per_page + 1 if count else 0
+    end = min(page * cl.list_per_page, count) if paged else count
+
+    def url(number, available):
+        return cl.get_query_string({PAGE_VAR: number}) if available else None
+
+    return {
+        "start": number_format(start, force_grouping=True),
+        "end": number_format(end, force_grouping=True),
+        "total": number_format(count, force_grouping=True),
+        "name": cl.opts.verbose_name if count == 1 else cl.opts.verbose_name_plural,
+        "page": page,
+        "pages": pages,
+        "first_url": url(1, page > 1),
+        "prev_url": url(page - 1, page > 1),
+        "next_url": url(page + 1, page < pages),
+        "last_url": url(pages, page < pages),
+    }
 
 
 def _as_list(value):

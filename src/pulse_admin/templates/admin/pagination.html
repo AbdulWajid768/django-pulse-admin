@@ -1,0 +1,23 @@
+{% load admin_list i18n pulse_admin %}{% pulse_page_info cl as info %}
+<nav class="paginator pa-paginator" aria-labelledby="pagination">
+  <h2 id="pagination" class="visually-hidden">{% blocktranslate with name=cl.opts.verbose_name_plural %}Pagination {{ name }}{% endblocktranslate %}</h2>
+  <p class="pa-page-summary">
+    <span class="pa-page-range">{% if info.pages > 1 %}{% blocktranslate with start=info.start end=info.end total=info.total name=info.name %}<strong>{{ start }}–{{ end }}</strong> of <strong>{{ total }}</strong> {{ name }}{% endblocktranslate %}{% else %}<strong>{{ info.total }}</strong> {{ info.name }}{% endif %}</span>
+    {% if show_all_url %}<a href="{{ show_all_url }}" class="showall">{% translate 'Show all' %}</a>{% endif %}
+  </p>
+  {% if pagination_required %}
+  <div class="pa-page-controls">
+    {% translate "First page" as label %}{% if info.first_url %}<a class="pa-page-step pa-page-first" href="{{ info.first_url }}" title="{{ label }}" aria-label="{{ label }}">{% pulse_icon "chevrons-left" 16 %}</a>{% else %}<span class="pa-page-step pa-page-first" aria-disabled="true" aria-label="{{ label }}">{% pulse_icon "chevrons-left" 16 %}</span>{% endif %}
+    {% translate "Previous page" as label %}{% if info.prev_url %}<a class="pa-page-step" href="{{ info.prev_url }}" rel="prev" title="{{ label }}" aria-label="{{ label }}">{% pulse_icon "chevron-left" 16 %}</a>{% else %}<span class="pa-page-step" aria-disabled="true" aria-label="{{ label }}">{% pulse_icon "chevron-left" 16 %}</span>{% endif %}
+    <ul>
+    {% for i in page_range %}
+      <li>{% paginator_number cl i %}</li>
+    {% endfor %}
+    </ul>
+    {% translate "Next page" as label %}{% if info.next_url %}<a class="pa-page-step" href="{{ info.next_url }}" rel="next" title="{{ label }}" aria-label="{{ label }}">{% pulse_icon "chevron-right" 16 %}</a>{% else %}<span class="pa-page-step" aria-disabled="true" aria-label="{{ label }}">{% pulse_icon "chevron-right" 16 %}</span>{% endif %}
+    {% translate "Last page" as label %}{% if info.last_url %}<a class="pa-page-step pa-page-last" href="{{ info.last_url }}" title="{{ label }}" aria-label="{{ label }}">{% pulse_icon "chevrons-right" 16 %}</a>{% else %}<span class="pa-page-step pa-page-last" aria-disabled="true" aria-label="{{ label }}">{% pulse_icon "chevrons-right" 16 %}</span>{% endif %}
+    {# Shown by pulse.js, which moves to the typed page on Enter. No name, so it is never sent with the actions form. #}
+    <label class="pa-page-jump" hidden>{% translate "Page" %} <input type="number" inputmode="numeric" min="1" max="{{ info.pages }}" value="{{ info.page }}" data-pulse-page-jump aria-label="{% translate 'Go to page' %}"> {% blocktranslate with pages=info.pages %}of {{ pages }}{% endblocktranslate %}</label>
+  </div>
+  {% endif %}
+</nav>

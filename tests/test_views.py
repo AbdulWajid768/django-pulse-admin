@@ -8,7 +8,7 @@ from django.core.exceptions import FieldError
 from django.test import override_settings
 from django.urls import reverse
 
-from tests.testapp.admin import CustomerAdmin, EventAdmin
+from tests.testapp.admin import CustomerAdmin, EventAdmin, OrderAdmin
 from tests.testapp.models import Customer, Order
 
 
@@ -233,6 +233,36 @@ def test_changelist_model_without_date_field(admin_client, data):
 def test_changelist_popup_has_no_insights(admin_client, data):
     page = html(admin_client.get("/admin/testapp/customer/", {"_popup": "1"}))
     assert "pa-tool-insights" not in page
+
+
+@pytest.mark.django_db
+def test_pagination_controls(admin_client, data, monkeypatch):
+    monkeypatch.setattr(OrderAdmin, "list_per_page", 5)
+    page = html(admin_client.get("/admin/testapp/order/", {"p": 2, "o": "1"}))
+    assert "<strong>6–10</strong> of <strong>20</strong> orders" in page
+    assert 'aria-label="First page"' in page and 'rel="prev"' in page and 'rel="next"' in page
+    assert 'href="?o=1&amp;p=4"' in page  # the last page keeps the ordering
+    assert 'max="4" value="2" data-pulse-page-jump' in page
+    assert 'class="showall"' in page
+
+    first = html(admin_client.get("/admin/testapp/order/"))
+    assert '<span class="pa-page-step" aria-disabled="true" aria-label="Previous page">' in first
+    last = html(admin_client.get("/admin/testapp/order/", {"p": 4}))
+    assert (
+        '<span class="pa-page-step pa-page-last" aria-disabled="true" aria-label="Last page">'
+        in last
+    )
+
+    everything = html(admin_client.get("/admin/testapp/order/", {"all": ""}))
+    assert "<strong>20</strong> orders" in everything and "pa-page-controls" not in everything
+
+
+@pytest.mark.django_db
+def test_pagination_counts_on_a_single_page(admin_client, data):
+    one = html(admin_client.get("/admin/testapp/order/", {"q": "ORD-1007"}))
+    assert "<strong>1</strong> order<" in one and "pa-page-controls" not in one
+    none = html(admin_client.get("/admin/testapp/order/", {"q": "nothing-matches"}))
+    assert "<strong>0</strong> orders" in none
 
 
 @pytest.mark.django_db
