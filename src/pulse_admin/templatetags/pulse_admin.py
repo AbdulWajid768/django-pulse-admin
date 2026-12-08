@@ -36,7 +36,13 @@ def asset_version() -> str:
     """A short hash of Pulse's CSS and JS, so browsers fetch them again after
     every change instead of serving a stale cached copy."""
     digest = hashlib.sha256()
-    for name in ("css/pulse.min.css", "js/pulse.js"):
+    for name in (
+        "css/pulse.min.css",
+        "js/pulse.js",
+        "js/appearance.js",
+        "js/frame.js",
+        "js/views.js",
+    ):
         digest.update((STATIC_DIR / name).read_bytes())
     return digest.hexdigest()[:10]
 
