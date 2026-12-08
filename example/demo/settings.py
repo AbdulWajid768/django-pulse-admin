@@ -54,6 +54,8 @@ PULSE_ADMIN = {
     "SITE_TITLE": "Acme admin",
     "ENVIRONMENT": ("Staging", "warning"),
     "KPI_MODELS": ["shop.order", "shop.customer", "shop.product", "shop.ticket"],
+    # Aim for 300 new orders and 60 new customers every 30 days.
+    "KPI_TARGETS": {"shop.order": 300, "shop.customer": 60},
     "MODEL_ICONS": {"shop.ticket": "message"},
     "SIDEBAR": {
         "order": ["shop", "shop.order", "shop.ticket"],

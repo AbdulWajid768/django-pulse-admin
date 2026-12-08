@@ -5,6 +5,7 @@ from pulse_admin.dashboard import (
     ActivityWidget,
     AppsWidget,
     ChartWidget,
+    HealthWidget,
     KPIWidget,
     MetricWidget,
     ModelSizesWidget,
@@ -129,5 +130,6 @@ admin.site.get_dashboard_widgets = lambda request: [
             "icon": "tag",
         },
     ),
+    HealthWidget,  # superusers only
     AppsWidget,
 ]
