@@ -30,6 +30,41 @@ All notable changes to this project are documented here. The format follows
   the filter panel scrolls on its own.
 - Button classes `pa-button-secondary`, `pa-button-ghost`, `pa-button-danger`
   and `pa-button-sm`.
+- Related objects open in an in-page dialog instead of a popup window
+  (`RELATED_MODALS`).
+- Fieldsets with the `"tab"` class and inlines with `classes = ["tab"]` show
+  as tabs; `pulse_tabs = True` tabs a whole form.
+- `pulse_conditional_fields` shows a field only while other fields hold given
+  values.
+- `DateRangeFilter` and `NumericRangeFilter` for `list_filter`, and a search
+  box on filters with more than ten choices.
+- `SIDEBAR` setting to hide, reorder and add links to the sidebar;
+  `MODEL_BADGES` and `pulse_badge(request)` for count badges; a language menu
+  in the user menu (`LANGUAGE_SWITCHER`).
+- A "Columns" menu on every change list, a "Rows" menu
+  (`pulse_per_page_choices`) and drag-and-drop ordering (`pulse_sortable`),
+  also for inlines.
+- Toasts for success and info messages (`TOAST_MESSAGES`), keyboard shortcuts
+  with a help panel (`KEYBOARD_SHORTCUTS`), and an Appearance panel where each
+  user picks an accent colour, corners and text size (`APPEARANCE_PANEL`,
+  `RADIUS`, `TEXT_SIZE`).
+- A "Chart" button on change lists that charts the rows matching the current
+  filters and search (`pulse_chart`, `pulse_chart_fields`).
+- Saved views: a "Views" menu that stores filters, search and ordering by name.
+- A history page of every admin change, filterable by model, action and user.
+- Dashboard: each user can hide and reorder widgets (`DASHBOARD_CUSTOMIZE`),
+  KPI tiles show progress towards `KPI_TARGETS`, and a new `HealthWidget`
+  checks databases, cache, migrations, `DEBUG` and optionally Celery.
+- `manage.py pulse_digest` emails a summary of recent activity.
+- Styles for django-import-export, django-simple-history, django-reversion,
+  django-constance, django-modeltranslation and django-celery-beat
+  (`INTEGRATION_STYLES`), and Pulse's change list template builds on the next
+  admin's `change_list_template`, so add-on buttons stay.
+- A read-only demo mode for the example project, with a Dockerfile and a
+  Render blueprint.
+- Docs: a comparison with other admin themes, migration guides from Jazzmin,
+  django-admin-interface and Unfold (`docs/migrating.md`), an accessibility
+  statement (`docs/accessibility.md`) and a compatibility policy.
 
 ### Changed
 - Pages load `pulse.min.css`; static URLs are cache-busted by a hash of the
@@ -39,6 +74,8 @@ All notable changes to this project are documented here. The format follows
   message.
 - Buttons, selects, autocomplete fields, the date and time pickers and the
   `filter_horizontal` selector are restyled to match the theme.
+- Sidebar badges are cached per user for `CACHE_TIMEOUT`.
+- The cache-busting hash covers every Pulse stylesheet and script.
 
 ### Fixed
 - Breadcrumbs and content were misaligned with the sidebar on Django 6.
@@ -51,6 +88,9 @@ All notable changes to this project are documented here. The format follows
 - "Today" and "Now" were underlined and wrapped onto a second line.
 - The user menu was right-aligned with an uppercase "Log out" in a separate
   box, and buttons on the page showed through it.
+- Choosing from the rows or language menu with the keyboard reloaded the page
+  on the first arrow key; it now waits for Apply or Enter.
+- `PulseModelAdmin` replaced a custom `ChangeList`; it now extends it.
 
 ## [0.1.0] – 2026-11-30
 
