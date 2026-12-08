@@ -693,12 +693,16 @@ html[data-theme="dark"] .pulse .pa-logo-light {
 }
 
 /* Django's theme icons paint a full-size square in `color` and the glyph in
-   `fill`, so the square must stay transparent. */
+   `fill`, so the square must stay transparent. Django 5.2 also sizes each
+   <symbol> at 1.5rem, which neither CSS nor the <svg> can change: the svg
+   is drawn at that size and scaled to 18px, or 5.2 crops the icon. */
 .pulse #header .theme-toggle svg.theme-icon-when-auto,
 .pulse #header .theme-toggle svg.theme-icon-when-dark,
 .pulse #header .theme-toggle svg.theme-icon-when-light {
-  width: 18px;
-  height: 18px;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  transform: scale(0.75);
   fill: var(--pa-text-2);
   color: transparent;
   vertical-align: middle;
