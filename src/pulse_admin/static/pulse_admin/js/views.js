@@ -24,7 +24,10 @@
 
   function init() {
     const table = document.getElementById("result_list");
-    const host = document.querySelector("#toolbar form > div") || document.querySelector("#changelist .actions");
+    const search = document.querySelector("#toolbar form > div");
+    // pulse.js (loaded first) groups the list's buttons; join that group.
+    const host =
+      (search && search.querySelector(":scope > .pa-list-tools")) || search || document.querySelector("#changelist .actions");
     if (!host || document.body.classList.contains("popup")) return;
     const strings = (document.getElementById("pulse-i18n") || { dataset: {} }).dataset;
     const app = /(?:^|\s)app-(\S+)/.exec(document.body.className);

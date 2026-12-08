@@ -881,6 +881,33 @@ test("long filters get a search box; short ones don't", async () => {
   assert.equal(plain.document.querySelector(".pa-filter-search").getAttribute("aria-label"), "Search… ");
 });
 
+test("on a phone the filter panel folds to its heading unless a filter is on", async () => {
+  const panel = (chosen) => `<nav id="changelist-filter"><h2>Filter</h2>
+    <details data-filter-title="status"><summary>By status</summary><ul>
+      <li${chosen === 0 ? ' class="selected"' : ""}><a href="?">All</a></li>
+      <li${chosen === 1 ? ' class="selected"' : ""}><a href="?s=paid">Paid</a></li></ul></details></nav>`;
+  const phone = (w) => (w.matchMedia = () => fakeMedia(true));
+  const window = await setup(panel(0), { before: phone });
+  const doc = window.document;
+  const nav = doc.getElementById("changelist-filter");
+  const button = doc.querySelector("h2 > .pa-filter-toggle");
+  assert.equal(button.textContent, "Filter");
+  assert.equal(button.type, "button");
+  assert.ok(nav.classList.contains("pa-filter-collapsed"));
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  button.click();
+  assert.equal(nav.classList.contains("pa-filter-collapsed"), false);
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  // A filter in use: open from the start.
+  const active = await setup(panel(1), { before: phone });
+  assert.equal(active.document.getElementById("changelist-filter").classList.contains("pa-filter-collapsed"), false);
+  // Wider windows, or no matchMedia: the heading stays as it is.
+  for (const before of [(w) => (w.matchMedia = () => fakeMedia(false)), (w) => (w.matchMedia = undefined)]) {
+    const wide = await setup(panel(0), { before });
+    assert.equal(wide.document.querySelector(".pa-filter-toggle"), null);
+  }
+});
+
 test("range filters leave empty ends out of the URL", async () => {
   const window = await setup(`<div id="changelist-filter"><form data-pulse-range>
     <input type="hidden" name="status" value=""><input name="total__gte" value="5"><input name="total__lte" value=""></form></div>`);
@@ -988,6 +1015,15 @@ test("columns can be hidden and are remembered per user and model", async () => 
     const w = await setup(RESULTS, { before: onModel, storage: { "pulse.columns.7.shop.step": saved } });
     assert.equal(w.document.querySelectorAll(".pa-col-hidden").length, 0, saved);
   }
+});
+
+test("the list's own buttons share one group in the search bar", async () => {
+  const window = await setup(RESULTS + '<div id="changelist"><div class="results"></div></div>', { before: onModel });
+  const group = window.document.querySelector("#toolbar form > div > .pa-list-tools");
+  assert.ok(group);
+  assert.ok(group.querySelector(".pa-density-toggle"));
+  assert.ok(group.querySelector(".pa-columns"));
+  assert.equal(window.document.querySelectorAll(".pa-list-tools").length, 1);
 });
 
 test("no column menu for one column or no table", async () => {
@@ -1408,11 +1444,20 @@ test("the appearance panel applies and saves each choice", async () => {
   assert.equal(root.hasAttribute("data-pa-radius"), false);
 });
 
+test("an accent too dark for dark mode gets a lighter shade there", async () => {
+  const saved = { "pulse.appearance": '{"accent": "#1d1d1f"}' };
+  const window = await setup(APPEARANCE_PANEL, { script: APPEARANCE, storage: saved });
+  const root = window.document.documentElement;
+  assert.equal(root.style.getPropertyValue("--pa-brand-user"), "light-dark(#1d1d1f, #777779)");
+  assert.equal(root.style.getPropertyValue("--pa-on-brand-user"), "#fff");
+});
+
 test("a saved appearance applies before the page is built", async () => {
   const saved = { "pulse.appearance": '{"accent": "#abcdef", "radius": "round", "text": "large"}' };
   const window = await setup(APPEARANCE_PANEL, { script: APPEARANCE, storage: saved });
   const root = window.document.documentElement;
-  assert.equal(root.style.getPropertyValue("--pa-brand-user"), "#abcdef");
+  // Too pale for a white page: a darker shade there, the colour itself in dark mode.
+  assert.equal(root.style.getPropertyValue("--pa-brand-user"), "light-dark(#7890a7, #abcdef)");
   assert.equal(root.getAttribute("data-pa-text"), "large");
   window.document.querySelector("[data-pulse-appearance-open]").click();
   // Not one of the swatches: shown as the custom colour.

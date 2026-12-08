@@ -58,6 +58,24 @@
     return node;
   }
 
+  // The change list's own buttons (rows, columns, views) go in one group at
+  // the end of the search bar, so they wrap onto a new line together rather
+  // than leaving one behind. Without a search bar they join the actions bar.
+  function addListTool(node) {
+    const search = document.querySelector("#toolbar form > div");
+    if (!search) {
+      const actions = document.querySelector("#changelist .actions");
+      if (actions) actions.appendChild(node);
+      return;
+    }
+    let group = search.querySelector(":scope > .pa-list-tools");
+    if (!group) {
+      group = el("span", "pa-list-tools");
+      search.appendChild(group);
+    }
+    group.appendChild(node);
+  }
+
   // A short message in the corner, read out by screen readers. content is
   // text or nodes; kind is "success", "error", "warning" or "info". It goes
   // after a few seconds, but not while hovered or focused.
@@ -680,8 +698,7 @@
       store.set("density", next);
       apply(next);
     });
-    const host = document.querySelector("#toolbar form > div") || document.querySelector("#changelist .actions");
-    if (host) host.appendChild(button);
+    addListTool(button);
   }
 
   /* --------------------------------------------------------- user menu */
@@ -827,7 +844,7 @@
     reset.type = "button";
     menu.appendChild(reset);
     wrap.append(button, menu);
-    host.appendChild(wrap);
+    addListTool(wrap);
 
     const apply = () => {
       // Never hide them all.
@@ -1060,6 +1077,7 @@
     const panel = document.getElementById("changelist-filter");
     if (!panel) return;
     const strings = (document.getElementById("pulse-i18n") || { dataset: {} }).dataset;
+    collapseFiltersOnPhone(panel);
     panel.querySelectorAll("details").forEach((details) => {
       const list = details.querySelector("ul");
       const items = list ? list.querySelectorAll("li") : [];
@@ -1085,6 +1103,29 @@
         });
       });
     });
+  }
+
+  // On a phone the filter panel sits above the rows. It starts folded to its
+  // "Filter" heading (open when a filter is in use), so the rows come first.
+  function collapseFiltersOnPhone(panel) {
+    const title = panel.querySelector(":scope > h2");
+    if (!title || !window.matchMedia || !window.matchMedia("(max-width: 767px)").matches) return;
+    const active =
+      Boolean(document.querySelector("#changelist .pa-chips")) ||
+      Array.from(panel.querySelectorAll("details ul")).some((list) => {
+        const chosen = list.querySelector("li.selected");
+        return Boolean(chosen) && chosen !== list.querySelector("li");
+      });
+    const button = el("button", "pa-filter-toggle", title.textContent.trim());
+    button.type = "button";
+    title.textContent = "";
+    title.appendChild(button);
+    const show = (open) => {
+      panel.classList.toggle("pa-filter-collapsed", !open);
+      button.setAttribute("aria-expanded", String(open));
+    };
+    show(active);
+    button.addEventListener("click", () => show(panel.classList.contains("pa-filter-collapsed")));
   }
 
   // ---------------------------------------------------------- form tabs

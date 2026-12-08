@@ -29,20 +29,60 @@
     }
   }
 
-  // Black or white text on the colour, whichever contrasts more (WCAG).
-  function onColor(hex) {
+  // Relative luminance and contrast ratio (WCAG).
+  function luminance(hex) {
     const channel = (i) => {
       const c = parseInt(hex.slice(i, i + 2), 16) / 255;
       return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     };
-    const l = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-    return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? "#fff" : "#111113";
+    return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+  }
+
+  function contrast(a, b) {
+    const x = luminance(a) + 0.05;
+    const y = luminance(b) + 0.05;
+    return Math.max(x, y) / Math.min(x, y);
+  }
+
+  // Black or white text on the colour, whichever contrasts more.
+  function onColor(hex) {
+    return contrast(hex, "#ffffff") >= contrast(hex, "#111113") ? "#fff" : "#111113";
+  }
+
+  // The colour, moved toward black or white just far enough to stand out
+  // (3:1, as WCAG asks of controls) on the page: a near-black accent would
+  // vanish in dark mode, a pale one in light mode.
+  function readable(hex, page, toward) {
+    const mix = (t) =>
+      "#" +
+      [1, 3, 5]
+        .map((i) => {
+          const from = parseInt(hex.slice(i, i + 2), 16);
+          const to = parseInt(toward.slice(i, i + 2), 16);
+          return Math.round(from + (to - from) * t)
+            .toString(16)
+            .padStart(2, "0");
+        })
+        .join("");
+    for (let step = 0; step <= 10; step += 1) {
+      const color = mix(step / 10);
+      if (contrast(color, page) >= 3) return color;
+    }
+    return toward;
+  }
+
+  // One value, or light-dark() when the two modes need different shades.
+  function pair(light, dark) {
+    return light === dark ? light : "light-dark(" + light + ", " + dark + ")";
   }
 
   function apply(prefs) {
     if (HEX.test(prefs.accent || "")) {
-      root.style.setProperty("--pa-brand-user", prefs.accent);
-      root.style.setProperty("--pa-on-brand-user", onColor(prefs.accent));
+      const accent = prefs.accent.toLowerCase();
+      const light = readable(accent, "#ffffff", "#000000");
+      const dark = readable(accent, "#1c1c21", "#ffffff");
+      root.style.setProperty("--pa-brand-user", pair(light, dark));
+      root.style.setProperty("--pa-on-brand-user", pair(onColor(light), onColor(dark)));
     } else {
       root.style.removeProperty("--pa-brand-user");
       root.style.removeProperty("--pa-on-brand-user");
@@ -114,6 +154,7 @@
       snippet();
     }
 
+    sync(); // every group has a choice, however the panel gets opened
     form.addEventListener("change", changed);
     custom.addEventListener("input", changed);
     dialog.querySelector("[data-pulse-appearance-reset]").addEventListener("click", () => {

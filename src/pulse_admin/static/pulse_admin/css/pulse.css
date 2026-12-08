@@ -167,7 +167,7 @@ body.pulse {
     color-mix(in srgb, var(--pa-surface) 80%, transparent),
     color-mix(in srgb, var(--pa-surface) 76%, transparent)
   );
-  --pa-glass-bar: color-mix(in srgb, var(--pa-surface-2) 74%, transparent);
+  --pa-glass-bar: color-mix(in srgb, var(--pa-surface-2) 90%, transparent);
   --pa-sidebar-bg: light-dark(
     color-mix(in srgb, var(--pa-canvas) 55%, transparent),
     color-mix(in srgb, var(--pa-canvas) 50%, transparent)
@@ -2873,6 +2873,12 @@ html:not([dir="rtl"]) .pulse .clockbox {
   min-width: 0;
 }
 
+/* Django caps the rows at calc(100% - 270px) for its own 240px filter
+   panel; the rows here simply take what the panel leaves. */
+.pulse #changelist .changelist-form-container:has(#changelist-filter) > div {
+  max-width: none;
+}
+
 .pulse #toolbar {
   display: flex;
   align-items: center;
@@ -2974,12 +2980,43 @@ html:not([dir="rtl"]) .pulse .clockbox {
   white-space: nowrap;
 }
 
-.pulse #changelist table thead th a,
 .pulse #changelist table thead th .text span,
 .pulse #changelist table thead th .text a {
   display: block;
   padding: var(--pa-2) var(--pa-3);
   color: var(--pa-text-2);
+}
+
+/* Sort arrows sit on the label's line, at the end of the cell, instead of
+   stacking as padded blocks under it. */
+.pulse #changelist table thead th.sorted {
+  position: relative;
+}
+
+.pulse #changelist table thead th .sortoptions {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: var(--pa-2);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  float: none;
+  margin: 0;
+  padding: 0;
+  transform: translateY(-50%);
+}
+
+.pulse #changelist table thead th .sortoptions a {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+}
+
+.pulse #changelist table thead th .sortoptions .sortpriority {
+  padding: 0;
+  color: var(--pa-muted);
+  font-size: var(--pa-text-sm);
 }
 
 .pulse #changelist table thead th a:hover {
@@ -3053,6 +3090,30 @@ html:not([dir="rtl"]) .pulse .clockbox {
   overflow-y: auto;
   scrollbar-width: thin;
   border-radius: var(--pa-radius-lg);
+}
+
+/* Beside the sidebar on a laptop-width window, a narrower panel leaves the
+   rows room for more columns. */
+@media (max-width: 1280px) {
+  .pulse #changelist-filter {
+    flex-basis: 208px;
+  }
+}
+
+/* The panel heading becomes a button on a phone (see pulse.js). */
+.pulse .pa-filter-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
 .pulse #changelist-filter h2 {
@@ -3522,6 +3583,20 @@ html:not([dir="rtl"]) .pulse .clockbox {
   cursor: pointer;
 }
 
+/* Rows, Columns and Views: one group at the end of the search bar. */
+.pulse .pa-list-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pa-2);
+  margin-inline-start: auto;
+}
+
+.pulse .pa-list-tools .pa-density-toggle {
+  margin-inline-start: 0;
+}
+
 /* Column chooser */
 .pulse .pa-columns {
   position: relative;
@@ -3870,9 +3945,22 @@ html:not([dir="rtl"]) .pulse .clockbox {
   margin: 0;
 }
 
+/* A column, so the card fills what the row leaves after the Customize tools
+   instead of taking 100% of the row and spilling into the next one. */
 .pulse .pa-widget {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   container-type: inline-size;
+}
+
+.pulse .pa-widget[hidden] {
+  display: none;
+}
+
+.pulse .pa-widget > .pa-card {
+  flex: 1 1 auto;
+  height: auto;
 }
 
 /* Customizing the dashboard: each widget gets move and hide buttons. */
@@ -5131,7 +5219,7 @@ html:not([dir="rtl"]) .pulse .clockbox {
 .pulse .pa-sheet-box {
   display: flex;
   flex-direction: column;
-  gap: var(--pa-3);
+  gap: var(--pa-4);
   margin: 0;
   padding: var(--pa-2) var(--pa-5) var(--pa-5);
 }
@@ -5251,11 +5339,12 @@ html:not([dir="rtl"]) .pulse .clockbox {
   cursor: pointer;
 }
 
+/* The ring keeps a dark preset such as graphite visible on a dark sheet. */
 .pulse .pa-swatch-dot {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 0 0 1px var(--pa-border-strong);
 }
 
 /* "Site default": half the current accent, half the surface. */
@@ -5288,14 +5377,14 @@ html:not([dir="rtl"]) .pulse .clockbox {
 .pulse .pa-swatch-custom input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
 .pulse .pa-swatch-custom input[type="color"]::-moz-color-swatch { border: 0; border-radius: 50%; }
 
-.pulse .pa-segmented {
+.pulse .pa-choice {
   display: inline-flex;
   padding: 2px;
   border-radius: var(--pa-radius-sm);
   background: var(--pa-fill);
 }
 
-.pulse .pa-segmented label {
+.pulse .pa-choice label {
   position: relative;
   padding: 4px var(--pa-3);
   border-radius: var(--pa-radius-xs);
@@ -5304,7 +5393,7 @@ html:not([dir="rtl"]) .pulse .clockbox {
   cursor: pointer;
 }
 
-.pulse .pa-segmented input {
+.pulse .pa-choice input {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -5312,14 +5401,14 @@ html:not([dir="rtl"]) .pulse .clockbox {
   cursor: pointer;
 }
 
-.pulse .pa-segmented label:has(input:checked) {
+.pulse .pa-choice label:has(input:checked) {
   background: var(--pa-surface);
   box-shadow: var(--pa-shadow-btn), 0 0 0 0.5px var(--pa-border-strong);
   color: var(--pa-text);
   font-weight: 500;
 }
 
-.pulse .pa-segmented label:has(input:focus-visible) {
+.pulse .pa-choice label:has(input:focus-visible) {
   outline: 2px solid var(--pa-brand-ring);
 }
 
@@ -5533,8 +5622,10 @@ body.pulse.popup #content {
    the page itself stops scrolling, the header, breadcrumbs, title, KPI tiles
    and search bar stay put, the rows scroll under a sticky column header, the
    filter panel scrolls on its own and the paginator stays pinned under the
-   rows. Smaller or shorter windows keep the normal scrolling page. */
-@media (min-width: 1024px) and (min-height: 600px) {
+   rows. Only tall windows get it: below about 860px the fixed parts leave
+   room for just a few rows, so smaller or shorter windows keep the normal
+   scrolling page. */
+@media (min-width: 1024px) and (min-height: 860px) {
   body.pulse.change-list:not(.popup) #container {
     height: 100vh;
     height: 100dvh;
@@ -5608,7 +5699,7 @@ body.pulse.popup #content {
 
   body.pulse.change-list:not(.popup) #changelist .results {
     flex: 0 1 auto;
-    min-height: 120px;
+    min-height: 240px;
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
@@ -5778,6 +5869,32 @@ body.pulse.popup #content {
 
   .pulse #changelist-filter details:not([open]) > summary {
     padding-bottom: var(--pa-3);
+  }
+
+  .pulse #changelist-filter.pa-filter-collapsed {
+    padding-bottom: 0;
+  }
+
+  .pulse #changelist-filter.pa-filter-collapsed > :not(h2) {
+    display: none;
+  }
+
+  .pulse #changelist-filter.pa-filter-collapsed > h2 {
+    border-bottom: 0;
+  }
+
+  .pulse .pa-filter-toggle::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-inline-end: 2px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .pulse .pa-filter-toggle[aria-expanded="true"]::after {
+    transform: translateY(2px) rotate(-135deg);
   }
 
   .pulse .pa-page-head {

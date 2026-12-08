@@ -52,11 +52,36 @@
         toggle.setAttribute("aria-pressed", String(off));
       }
     });
+    fill();
   }
 
   function save() {
     layout.order = sections().map((section) => section.dataset.pulseWidget);
     write(layout);
+    fill();
+  }
+
+  // The last widget on a row widens to the row's end, so a lone half-width
+  // widget (after hiding, moving or a narrower window) never leaves a hole.
+  // Widths are set through the CSSOM, which a strict CSP allows.
+  function fill() {
+    const shown = sections().filter((section) => !section.hidden);
+    shown.forEach((section) => (section.style.gridColumn = ""));
+    const style = window.getComputedStyle(grid);
+    const columns = (style.gridTemplateColumns || "").split(" ").filter(Boolean).length;
+    if (columns < 2 || !shown.length) return;
+    const gap = parseFloat(style.columnGap) || 0;
+    const box = grid.getBoundingClientRect();
+    const step = (box.width - gap * (columns - 1)) / columns + gap;
+    if (!(step > 0)) return;
+    const rtl = style.direction === "rtl";
+    shown.forEach((section, index) => {
+      const rect = section.getBoundingClientRect();
+      const next = shown[index + 1];
+      if (next && next.getBoundingClientRect().top < rect.bottom) return; // not last on its row
+      const spare = Math.round((rtl ? rect.left - box.left : box.right - rect.right) / step);
+      if (spare > 0) section.style.gridColumn = "span " + (Math.round((rect.width + gap) / step) + spare);
+    });
   }
 
   function button(className, text, label) {
@@ -104,6 +129,16 @@
   }
 
   apply();
+  if (window.ResizeObserver) {
+    let width = 0;
+    new window.ResizeObserver((entries) => {
+      const now = Math.round(entries[0].contentRect.width);
+      if (now !== width) {
+        width = now;
+        fill();
+      }
+    }).observe(grid);
+  }
 
   const toggle = document.querySelector("[data-pulse-customize]");
   if (!toggle) return;
