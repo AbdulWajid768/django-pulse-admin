@@ -1697,6 +1697,15 @@ html[data-theme="dark"] .pulse .pa-logo-light {
   outline: none;
 }
 
+/* Input buttons draw their own shadow, which hides the ring above, so they
+   keep the outline from :focus-visible. */
+.pulse input[type="submit"]:focus-visible,
+.pulse input[type="button"]:focus-visible,
+.pulse input[type="reset"]:focus-visible {
+  outline: 2px solid var(--pa-brand);
+  outline-offset: 2px;
+}
+
 .pulse input[type="checkbox"],
 .pulse input[type="radio"] {
   accent-color: var(--pa-brand);
@@ -5554,8 +5563,27 @@ body.pulse.login #site-name .pa-brand-link {
   flex-direction: column;
   align-items: center;
   gap: var(--pa-3);
+  max-width: 100%;
   margin: 0;
   text-align: center;
+}
+
+/* A long site name wraps instead of running past the card. */
+body.pulse.login .pa-brand-name {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  line-height: 1.3;
+}
+
+body.pulse.login #site-name .pa-brand-link {
+  border-radius: var(--pa-radius);
+}
+
+/* The header hides the environment badge on phones; the card has room. */
+body.pulse.login .pa-env {
+  display: inline-flex;
 }
 
 body.pulse.login #site-name.pa-brand {
@@ -5678,6 +5706,17 @@ body.pulse.login .submit-row input:hover {
 
   body.pulse.login #content {
     padding-bottom: var(--pa-6);
+  }
+}
+
+@media (max-width: 400px) {
+  body.pulse.login {
+    padding-inline: var(--pa-3);
+  }
+
+  body.pulse.login #header,
+  body.pulse.login #content {
+    padding-inline: var(--pa-6);
   }
 }
 
