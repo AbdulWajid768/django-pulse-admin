@@ -390,7 +390,8 @@ body.pulse a:focus {
   letter-spacing: -0.022em;
 }
 
-.pulse #content .titles h2 {
+.pulse #content .titles h2,
+.pulse #content > h1 + h2 {
   margin: 0;
   color: var(--pa-muted);
   font-size: var(--pa-text-base);
@@ -2869,14 +2870,33 @@ html:not([dir="rtl"]) .pulse .clockbox {
   gap: var(--pa-5);
 }
 
-.pulse #changelist .changelist-form-container > div {
+/* Django 6 sets flex: 1 0 auto, so a wide table pushed the filter panel out
+   of the page once the width cap below is gone; the rows shrink instead and
+   the table scrolls inside .results. */
+.pulse #changelist .changelist-form-container > div:has(> #changelist-form) {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 /* Django caps the rows at calc(100% - 270px) for its own 240px filter
    panel; the rows here simply take what the panel leaves. */
-.pulse #changelist .changelist-form-container:has(#changelist-filter) > div {
+.pulse #changelist .changelist-form-container:has(#changelist-filter) > div:has(> #changelist-form) {
   max-width: none;
+}
+
+/* Django 5.2 has no inner <div>: the rows container and the filter panel
+   are siblings in #changelist. */
+.pulse #changelist:has(> #changelist-filter) {
+  gap: var(--pa-5);
+}
+
+.pulse #changelist > .changelist-form-container {
+  min-width: 0;
+}
+
+/* Its gap is for the filter panel beside the rows, which 5.2 puts outside. */
+.pulse #changelist > .changelist-form-container:has(> #changelist-form) {
+  gap: 0;
 }
 
 .pulse #toolbar {
@@ -2921,6 +2941,7 @@ html:not([dir="rtl"]) .pulse .clockbox {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--pa-2);
+  width: auto; /* Django 5.2 sets 100% on top of the padding */
   margin: 0;
   padding: var(--pa-2) var(--pa-3);
   border: 0.5px solid var(--pa-border-strong);
@@ -5616,6 +5637,163 @@ body.pulse.popup #content {
   padding: var(--pa-5);
 }
 
+/* ------------------------------------------------------ Django 5.2 markup */
+
+/* Django 6 groups the title, subtitle and object tools in .titles-and-tools.
+   Django 5.2 puts the title and subtitle straight in #content and opens
+   #content-main with the object tools. These rules match only that markup,
+   so Django 6 pages are untouched. */
+
+.pulse #content > h1:not(:has(+ h2)),
+.pulse #content > h1 + h2,
+.pulse #content > .pa-page-head {
+  margin-bottom: var(--pa-5);
+}
+
+/* The object tools join the title row: #content-main hands its children to
+   a two-column grid on #content, the tools in the second column of the
+   first row and everything else across the full width. */
+.pulse #content:has(> #content-main > .object-tools) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--pa-4);
+  align-content: start;
+}
+
+.pulse #content:has(> #content-main > .object-tools) > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.pulse #content:has(> #content-main > .object-tools) > :is(h1, h2) {
+  grid-column: 1;
+}
+
+.pulse #content:has(> #content-main > .object-tools) > #content-main {
+  display: contents;
+}
+
+.pulse #content-main > .object-tools {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: start;
+  justify-content: flex-end;
+  margin: 0 0 var(--pa-3);
+}
+
+.pulse #content-main > .object-tools ~ * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.pulse #content:has(> #content-main > .object-tools) > br.clear {
+  display: none;
+}
+
+/* Django 5.2 renders an empty date bar when the dates have no choices yet. */
+.pulse #changelist .toplinks:not(:has(*)) {
+  display: none;
+}
+
+/* Forms: Django 5.2 wraps each field in a bare <div> with the help after the
+   label and widget, and puts a checkbox and its label straight in the row.
+   The same two columns as the Django 6 rules above. */
+@media (min-width: 1024px) {
+  .pulse .aligned .form-row > div:not([class]) {
+    display: grid;
+    grid-template-columns: var(--pa-label-w) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--pa-1) var(--pa-6);
+  }
+
+  .pulse .aligned.wide .form-row > div:not([class]) {
+    --pa-label-w: 232px;
+  }
+
+  .pulse .aligned .form-row > div:not([class]) > .flex-container:not(.checkbox-row) {
+    display: contents;
+  }
+
+  .pulse .aligned .form-row > div:not([class]) > *,
+  .pulse .aligned .form-row > div:not([class]) > .flex-container:not(.checkbox-row) > * {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+  }
+
+  .pulse .aligned .form-row > div:not([class]) > .flex-container:not(.checkbox-row) > label {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    float: none;
+    width: auto;
+    min-width: 0;
+    padding: 6px 0 0;
+    overflow-wrap: anywhere;
+  }
+
+  .pulse .aligned .form-row > div:not([class]) > .flex-container > textarea,
+  .pulse .aligned .form-row > div:not([class]) > .flex-container > .readonly {
+    justify-self: stretch;
+  }
+
+  .pulse .aligned .form-row > div:not([class]) > .flex-container > .readonly {
+    padding-top: 6px;
+  }
+
+  .pulse .aligned .form-row > div:not([class]) > .help {
+    margin: 0;
+    padding: 0;
+  }
+
+  .pulse .aligned .form-row > div:not([class]) > .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: var(--pa-2);
+  }
+
+  .pulse .aligned .form-row > div:not([class]) > .checkbox-row > label {
+    width: auto;
+    padding: 0;
+  }
+
+  .pulse .aligned .form-row:has(> div:not([class])) > .errorlist {
+    margin-inline-start: calc(var(--pa-label-w) + var(--pa-6));
+  }
+
+  /* The password forms put the help and errors beside the field's
+     .flex-container rather than in a wrapper. */
+  .pulse .aligned .form-row:not(.form-multiline):has(> .flex-container:not(:only-child)) {
+    display: grid;
+    grid-template-columns: var(--pa-label-w) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--pa-1) var(--pa-6);
+  }
+
+  .pulse .aligned .form-row:not(.form-multiline):has(> .flex-container:not(:only-child)) > * {
+    grid-column: 2;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .pulse .aligned .form-row:not(.form-multiline):has(> .flex-container:not(:only-child)) > .flex-container {
+    display: contents;
+  }
+
+  .pulse .aligned .form-row:not(.form-multiline):has(> .flex-container:not(:only-child)) > .flex-container > * {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+  }
+
+  .pulse .aligned .form-row:not(.form-multiline):has(> .flex-container:not(:only-child)) > .flex-container > label {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    width: auto;
+    min-width: 0;
+    padding: 6px 0 0;
+  }
+}
+
 /* ------------------------------------------------------ change-list shell */
 
 /* On a desktop-sized window the change list works like a Mac app window:
@@ -5642,7 +5820,8 @@ body.pulse.popup #content {
 
   body.pulse.change-list:not(.popup) #content-start > *,
   body.pulse.change-list:not(.popup) #content > *,
-  body.pulse.change-list:not(.popup) #changelist .changelist-form-container > div > *,
+  body.pulse.change-list:not(.popup) #changelist .changelist-form-container > div:has(> #changelist-form) > *,
+  body.pulse.change-list:not(.popup) #changelist > .changelist-form-container > *,
   body.pulse.change-list:not(.popup) #changelist-form > * {
     flex-shrink: 0;
   }
@@ -5684,10 +5863,31 @@ body.pulse.popup #content {
     min-height: 0;
   }
 
-  body.pulse.change-list:not(.popup) #changelist .changelist-form-container > div {
+  body.pulse.change-list:not(.popup) #changelist .changelist-form-container > div:has(> #changelist-form),
+  body.pulse.change-list:not(.popup) #changelist > .changelist-form-container:has(> #changelist-form) {
     display: flex;
     flex-direction: column;
     min-height: 0;
+  }
+
+  /* Django 5.2: the rows container and the filter panel side by side. */
+  body.pulse.change-list:not(.popup) #changelist:has(> .changelist-form-container > #changelist-form) {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  body.pulse.change-list:not(.popup) #content > h1 {
+    margin-bottom: var(--pa-3);
+  }
+
+  /* Django 5.2, title row with object tools (see "Django 5.2 markup"): the
+     rows get what the title and KPI tiles leave. */
+  body.pulse.change-list:not(.popup) #content:has(> #content-main > .object-tools) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  body.pulse.change-list:not(.popup) #content:has(> #content-main > .object-tools) #changelist {
+    grid-row: 3;
   }
 
   body.pulse.change-list:not(.popup) #changelist #changelist-form {
@@ -5699,10 +5899,15 @@ body.pulse.popup #content {
 
   body.pulse.change-list:not(.popup) #changelist .results {
     flex: 0 1 auto;
-    min-height: 240px;
+    min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
+  }
+
+  /* Enough rows to work with, but no empty box under a short list. */
+  body.pulse.change-list:not(.popup) #changelist .results:has(tbody tr:nth-child(5)) {
+    min-height: 240px;
   }
 
   /* Opaque, so rows scrolling underneath don't show through. */
@@ -5845,8 +6050,20 @@ body.pulse.popup #content {
     padding: 0 var(--pa-1);
   }
 
-  .pulse #changelist .changelist-form-container > div:not(#changelist-filter) {
+  .pulse #changelist .changelist-form-container > div:has(> #changelist-form),
+  .pulse #changelist > .changelist-form-container:has(> #changelist-form) {
     display: contents;
+  }
+
+  .pulse #changelist:has(> #changelist-filter) {
+    gap: 0;
+  }
+
+  /* Django 5.2: the object tools get their own row under the title. */
+  .pulse #content-main > .object-tools {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 
   .pulse #changelist #toolbar {
