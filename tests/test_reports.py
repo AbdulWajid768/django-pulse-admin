@@ -19,6 +19,7 @@ CHART = "/admin/testapp/order/pulse-chart/"
 def test_change_list_links_to_its_chart(admin_client, data):
     page = admin_client.get("/admin/testapp/order/?status__exact=paid&o=2&p=1").content.decode()
     assert f'href="{CHART}?status__exact=paid"' in page
+    assert f'href="{CHART}"' in admin_client.get("/admin/testapp/order/").content.decode()
     # Popups get no chart; nor do models with nothing to chart.
     popup = admin_client.get("/admin/testapp/order/?_popup=1").content.decode()
     assert "pa-tool-chart" not in popup

@@ -152,7 +152,8 @@ class PulseModelAdminMixin:
             return None
         info = self.opts.app_label, self.opts.model_name
         url = reverse("%s:%s_%s_pulse_chart" % (self.admin_site.name, *info))
-        return url + cl.get_query_string({ORDER_VAR: None})
+        query = cl.get_query_string({ORDER_VAR: None})
+        return url if query == "?" else url + query
 
     def pulse_chart_view(self, request):
         """Chart the rows the change list shows for the same query string:
