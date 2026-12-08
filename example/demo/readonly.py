@@ -1,6 +1,7 @@
 """Keep the hosted demo read-only.
 
-Visitors may log in, log out and switch language. Every other POST, PUT,
+Visitors may log in, log out, switch language and export rows to CSV
+(an admin action, so a POST). Every other POST, PUT,
 PATCH or DELETE is turned away: forms go back to the page they came from
 with a warning, and background requests (such as drag-to-reorder) get a
 403 so the page puts things back.
@@ -12,6 +13,7 @@ from django.urls import Resolver404, resolve
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS", "TRACE"}
 ALLOWED_VIEWS = {"login", "logout", "set_language"}
+READ_ONLY_ACTIONS = {"export_as_csv"}
 MESSAGE = "This is a read-only demo, so changes are not saved."
 
 
@@ -29,9 +31,12 @@ class ReadOnlyDemoMiddleware:
 
     def allowed(self, request):
         try:
-            return resolve(request.path_info).url_name in ALLOWED_VIEWS
+            name = resolve(request.path_info).url_name or ""
         except Resolver404:
             return False
+        if name.endswith("_changelist"):
+            return request.POST.get("action") in READ_ONLY_ACTIONS
+        return name in ALLOWED_VIEWS
 
     def wants_json(self, request):
         return (
