@@ -116,6 +116,13 @@ All notable changes to this project are documented here. The format follows
 - Content scrolling under the header showed through it too clearly.
 - Opening the Appearance panel by script before choosing anything raised an
   error.
+- On Django 5.2 the change list, title and forms used Django 6 layout rules
+  that did not match: the Add/Chart buttons sat below the title, the filter
+  panel dropped under the rows, the action bar ran 25px past the table, an
+  empty date bar showed, help text and password fields left the field column,
+  and the subtitle was not muted.
+- A wide table could push the filter panel past the edge of the page.
+- A short change list on a tall window had an empty box under its rows.
 
 ## [0.1.0] – 2026-11-30
 
