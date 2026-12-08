@@ -1,0 +1,83 @@
+{% extends "admin/base_site.html" %}
+{% load i18n pulse_admin %}
+
+{% block bodyclass %}{{ block.super }} pa-history-page{% endblock %}
+{% block coltype %}colM{% endblock %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+  <li><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a></li>
+  <li aria-current="page">{% translate 'History' %}</li>
+</ol>
+{% endblock %}
+
+{% block content_title %}
+<div class="pa-page-head">
+  <div class="pa-page-title-icon">
+    <span class="pa-card-icon pa-card-icon-lg">{{ icon }}</span>
+    <div>
+      <h1>{{ title }}</h1>
+      <p class="pa-muted">{% translate 'Every change made in the admin, newest first.' %}</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="pa-history">
+  <form class="pa-history-filters" method="get" role="search" aria-label="{% translate 'Filter history' %}">
+    <label>{% translate 'Model' %}
+      <select name="model"><option value="">{% translate 'All' %}</option>{% for item in models %}<option value="{{ item.value }}"{% if item.value == chosen.model %} selected{% endif %}>{{ item.label }}</option>{% endfor %}</select>
+    </label>
+    <label>{% translate 'Action' %}
+      <select name="action">
+        <option value="">{% translate 'All' %}</option>
+        <option value="added"{% if chosen.action == "added" %} selected{% endif %}>{% translate 'Added' %}</option>
+        <option value="changed"{% if chosen.action == "changed" %} selected{% endif %}>{% translate 'Changed' %}</option>
+        <option value="deleted"{% if chosen.action == "deleted" %} selected{% endif %}>{% translate 'Deleted' %}</option>
+      </select>
+    </label>
+    <label>{% translate 'User' %}
+      <select name="user"><option value="">{% translate 'All' %}</option>{% for item in users %}<option value="{{ item.value }}"{% if item.value == chosen.user %} selected{% endif %}>{{ item.label }}</option>{% endfor %}</select>
+    </label>
+    <button type="submit" class="button">{% translate 'Apply' %}</button>
+    {% if filtered %}<a href="?" class="pa-history-clear">{% translate 'Clear' %}</a>{% endif %}
+  </form>
+
+  {% if entries %}
+  <div class="pa-card">
+    <div class="pa-card-body">
+      {% for item in entries %}{% with entry=item.entry %}
+      {% ifchanged entry.action_time|date:"Y-m-d" %}{% if not forloop.first %}</ol>{% endif %}
+      <h2 class="pa-history-day"><time datetime="{{ entry.action_time|date:'Y-m-d' }}">{{ entry.action_time|date:"DATE_FORMAT" }}</time></h2>
+      <ol class="pa-feed">{% endifchanged %}
+        <li class="pa-feed-item">
+          <span class="pa-feed-dot pa-feed-{% if entry.is_addition %}add{% elif entry.is_change %}change{% else %}delete{% endif %}" aria-hidden="true"></span>
+          <div class="pa-feed-text">
+            <span class="visually-hidden">{% if entry.is_addition %}{% translate 'Added:' %}{% elif entry.is_change %}{% translate 'Changed:' %}{% else %}{% translate 'Deleted:' %}{% endif %}</span>
+            {% if item.url %}<a class="pa-feed-object" href="{{ item.url }}">{{ entry.object_repr }}</a>{% else %}<span class="pa-feed-object">{{ entry.object_repr }}</span>{% endif %}
+            <span class="pa-feed-meta">
+              {% if entry.is_addition %}{% translate 'Added' %}{% elif entry.is_change %}{% translate 'Changed' %}{% else %}{% translate 'Deleted' %}{% endif %}
+              · {{ item.model|capfirst }}
+              · {% firstof entry.user.get_full_name entry.user.get_username %}
+              · <time datetime="{{ entry.action_time|date:'c' }}">{{ entry.action_time|time:"TIME_FORMAT" }}</time>
+            </span>
+            {% if entry.is_change %}{% with message=entry.get_change_message %}{% if message %}<span class="pa-feed-detail">{{ message }}</span>{% endif %}{% endwith %}{% endif %}
+          </div>
+        </li>
+      {% if forloop.last %}</ol>{% endif %}
+      {% endwith %}{% endfor %}
+    </div>
+  </div>
+  {% if page.paginator.num_pages > 1 %}
+  <nav class="pa-history-pages" aria-label="{% translate 'Pages' %}">
+    {% if prev_url %}<a class="button pa-button-secondary" href="{{ prev_url }}" rel="prev">{% translate 'Newer' %}</a>{% endif %}
+    <span class="pa-muted">{% blocktranslate with number=page.number pages=page.paginator.num_pages %}Page {{ number }} of {{ pages }}{% endblocktranslate %}</span>
+    {% if next_url %}<a class="button pa-button-secondary" href="{{ next_url }}" rel="next">{% translate 'Older' %}</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="pa-card"><div class="pa-card-body"><div class="pa-empty">{% if filtered %}{% translate 'Nothing matches these filters.' %}{% else %}{% translate 'None available' %}{% endif %}</div></div></div>
+  {% endif %}
+</div>
+{% endblock %}

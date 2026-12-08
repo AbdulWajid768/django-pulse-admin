@@ -2,6 +2,9 @@
 
 {% block object-tools-items %}
   {% pulse_config as pulse %}
+  {% if pulse_chart_url %}{# The rows matching the current filters and search. #}
+  <li><a href="{{ pulse_chart_url }}" class="pa-tool-chart">{% pulse_icon "bars" 14 %} {% translate 'Chart' %}</a></li>
+  {% endif %}
   {% if pulse.search_url and not is_popup %}
   {% url 'admin:pulse_insights' cl.opts.app_label cl.opts.model_name as insights_url %}
   {% if insights_url %}

@@ -1,5 +1,6 @@
 {% extends "pulse_admin/widgets/card.html" %}
 {% load i18n %}
+{% block actions %}{% url 'admin:pulse_history' as history_url %}{% if history_url %}<a class="pa-card-link" href="{{ history_url }}">{% translate 'View all' %}</a>{% endif %}{% endblock %}
 {% block body %}
 {% if entries %}
 <ol class="pa-feed">

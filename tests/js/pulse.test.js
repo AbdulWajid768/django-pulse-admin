@@ -12,6 +12,10 @@ const SCRIPT = fs.readFileSync(
   path.join(__dirname, "../../src/pulse_admin/static/pulse_admin/js/pulse.js"),
   "utf8"
 );
+const VIEWS = fs.readFileSync(
+  path.join(__dirname, "../../src/pulse_admin/static/pulse_admin/js/views.js"),
+  "utf8"
+);
 const APPEARANCE = fs.readFileSync(
   path.join(__dirname, "../../src/pulse_admin/static/pulse_admin/js/appearance.js"),
   "utf8"
@@ -1425,4 +1429,108 @@ test("a saved appearance applies before the page is built", async () => {
   // No panel on the page (login): only the saved choice is applied.
   const login = await setup("<p>login</p>", { script: APPEARANCE, storage: saved });
   assert.equal(login.document.documentElement.getAttribute("data-pa-radius"), "round");
+});
+
+// ------------------------------------------------------ saved views
+
+const VIEWS_PAGE = `<div id="toolbar"><form><div><input id="searchbar"></div></form></div>
+  <table id="result_list"></table><span id="pulse-i18n" data-user="7" data-views="Vues"></span>`;
+const VIEWS_KEY = "pulse.views.7.shop.order";
+const asListPage = (window) => (window.document.body.className = "app-shop model-order change-list");
+
+test("saved views keep the list's query per user and model", async () => {
+  const window = await setup(VIEWS_PAGE, {
+    script: VIEWS,
+    before: asListPage,
+    url: "http://localhost/admin/shop/order/?status__exact=paid&p=3&e=1",
+  });
+  const doc = window.document;
+  const button = doc.querySelector(".pa-views > button");
+  assert.equal(button.textContent, "Vues");
+  const menu = doc.getElementById("pa-views-menu");
+  assert.equal(menu.hidden, true);
+  button.click();
+  assert.equal(menu.hidden, false);
+  assert.equal(doc.querySelector(".pa-views-empty").textContent, "No saved views yet.");
+
+  const name = doc.querySelector(".pa-views-save input");
+  const save = doc.querySelector(".pa-views-save button");
+  save.click(); // no name: nothing saved
+  assert.equal(window.localStorage.getItem(VIEWS_KEY), null);
+  name.value = "  Paid  ";
+  const enter = new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  name.dispatchEvent(enter);
+  assert.equal(enter.defaultPrevented, true); // the search form is not submitted
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(VIEWS_KEY)), [{ name: "Paid", query: "status__exact=paid" }]);
+  const link = doc.querySelector(".pa-views-item a");
+  assert.equal(link.getAttribute("href"), "/admin/shop/order/?status__exact=paid");
+  assert.equal(link.getAttribute("aria-current"), "page");
+  assert.ok(button.classList.contains("pa-active"));
+  name.dispatchEvent(new window.KeyboardEvent("keydown", { key: "a", bubbles: true }));
+
+  // The same name replaces; a new one goes first.
+  name.value = "Paid";
+  save.click();
+  name.value = "Other";
+  save.click();
+  assert.deepEqual(
+    JSON.parse(window.localStorage.getItem(VIEWS_KEY)).map((v) => v.name),
+    ["Other", "Paid"]
+  );
+  doc.querySelector(".pa-views-delete").click();
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(VIEWS_KEY)).map((v) => v.name), ["Paid"]);
+  assert.match(doc.querySelector(".pa-views-delete").getAttribute("aria-label"), /Paid$/);
+
+  // Escape and outside clicks close the menu.
+  name.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  assert.equal(menu.hidden, true);
+  name.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  button.click();
+  doc.body.click();
+  assert.equal(menu.hidden, true);
+});
+
+test("saved views tolerate bad data and broken storage", async () => {
+  const bad = await setup(VIEWS_PAGE, {
+    script: VIEWS,
+    before: asListPage,
+    storage: { [VIEWS_KEY]: '[{"name": 1}, null, {"name": "All", "query": ""}]' },
+  });
+  const links = bad.document.querySelectorAll(".pa-views-item a");
+  assert.equal(links.length, 1);
+  assert.equal(links[0].getAttribute("href"), "/admin/");
+  const junk = await setup(VIEWS_PAGE, { script: VIEWS, before: asListPage, storage: { [VIEWS_KEY]: "{oops" } });
+  assert.ok(junk.document.querySelector(".pa-views-empty"));
+  const object = await setup(VIEWS_PAGE, { script: VIEWS, before: asListPage, storage: { [VIEWS_KEY]: "{}" } });
+  assert.ok(object.document.querySelector(".pa-views-empty"));
+  const broken = await setup(VIEWS_PAGE, { script: VIEWS, before: asListPage, brokenStorage: true });
+  broken.document.querySelector(".pa-views-save input").value = "X";
+  broken.document.querySelector(".pa-views-save button").click(); // does not throw
+  assert.ok(broken.document.querySelector(".pa-views-empty"));
+});
+
+test("saved views stay out of popups and pages without a list", async () => {
+  const popup = await setup(VIEWS_PAGE, { script: VIEWS, before: (w) => (w.document.body.className = "app-shop model-order popup") });
+  assert.equal(popup.document.querySelector(".pa-views"), null);
+  const unnamed = await setup(VIEWS_PAGE, { script: VIEWS });
+  assert.equal(unnamed.document.querySelector(".pa-views"), null);
+  const nohost = await setup("<p></p>", { script: VIEWS, before: asListPage });
+  assert.equal(nohost.document.querySelector(".pa-views"), null);
+  // No results table (an empty list): views open, but there is nothing to save.
+  const empty = await setup(`<div id="changelist"><div class="actions"></div></div>`, { script: VIEWS, before: asListPage });
+  assert.equal(empty.document.querySelector(".pa-views-save").hidden, true);
+  assert.equal(empty.document.querySelector(".pa-views > button").textContent, "Views");
+});
+
+test("saved views wait for the page to load", async () => {
+  const window = await setup(VIEWS_PAGE, {
+    script: VIEWS,
+    before: (w) => {
+      asListPage(w);
+      Object.defineProperty(w.document, "readyState", { value: "loading", configurable: true });
+    },
+  });
+  assert.equal(window.document.querySelector(".pa-views"), null);
+  window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
+  assert.ok(window.document.querySelector(".pa-views"));
 });

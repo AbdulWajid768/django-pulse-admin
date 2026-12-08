@@ -1,0 +1,49 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls pulse_admin %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} pa-chart-page{% endblock %}
+{% block coltype %}colM{% endblock %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+  <li><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a></li>
+  <li><a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a></li>
+  <li><a href="{{ list_url }}">{{ opts.verbose_name_plural|capfirst }}</a></li>
+  <li aria-current="page">{% translate 'Chart' %}</li>
+</ol>
+{% endblock %}
+
+{% block content_title %}
+<div class="pa-page-head">
+  <div class="pa-page-title-icon">
+    <span class="pa-card-icon pa-card-icon-lg">{{ icon }}</span>
+    <div>
+      <h1>{{ title }}</h1>
+      <p class="pa-muted">{% if filtered %}{% blocktranslate count counter=matching with total=total|default:"?" %}{{ counter }} record matches the list’s filters and search (of {{ total }}).{% plural %}{{ counter }} records match the list’s filters and search (of {{ total }}).{% endblocktranslate %}{% else %}{% blocktranslate count counter=matching %}All {{ counter }} record.{% plural %}All {{ counter }} records.{% endblocktranslate %}{% endif %}</p>
+    </div>
+  </div>
+  <div class="pa-head-actions">
+    {% if not by %}{% include "pulse_admin/includes/range_picker.html" %}{% endif %}
+    <a class="button pa-button-secondary" href="{{ list_url }}">{% pulse_icon "table" 16 %} {% translate 'Back to list' %}</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="pa-dashboard">
+  {% if choices|length > 1 %}
+  <nav class="pa-widget pa-span-6 pa-chart-choices" aria-label="{% translate 'Chart by' %}">
+    <span class="pa-muted">{% translate 'Chart by' %}</span>
+    <span class="pa-segmented-control">{% for choice in choices %}<a href="{{ choice.url }}"{% if choice.active %} aria-current="true" class="is-active"{% endif %}>{{ choice.label }}</a>{% endfor %}</span>
+  </nav>
+  {% endif %}
+  <section class="pa-widget pa-span-6">
+    <div class="pa-card">
+      <header class="pa-card-head"><div class="pa-card-title"><span class="pa-card-icon">{% if by %}{% pulse_icon "bars" 16 %}{% else %}{% pulse_icon "chart" 16 %}{% endif %}</span><h2>{% if by %}{% blocktranslate with field=by_label %}By {{ field }}{% endblocktranslate %}{% else %}{% blocktranslate with name=opts.verbose_name_plural %}New {{ name }}{% endblocktranslate %}{% endif %}</h2></div>
+        {% if not by %}<p class="pa-card-sub">{% blocktranslate with field=date_field %}Based on the “{{ field }}” field.{% endblocktranslate %}</p>{% endif %}
+      </header>
+      <div class="pa-card-body">{{ chart }}</div>
+    </div>
+  </section>
+</div>
+{% endblock %}

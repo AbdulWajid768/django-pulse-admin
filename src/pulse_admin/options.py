@@ -4,17 +4,27 @@ and drop row ordering and analytics hints."""
 from __future__ import annotations
 
 from django.contrib import admin
-from django.contrib.admin.views.main import ORDER_VAR, ChangeList
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.contrib.admin.options import IncorrectLookupParameters
+from django.contrib.admin.views.main import ERROR_FLAG, ORDER_VAR, ChangeList
+from django.core.exceptions import FieldDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
-from django.http import HttpResponseBadRequest, HttpResponseNotAllowed, JsonResponse
+from django.http import (
+    HttpResponseBadRequest,
+    HttpResponseNotAllowed,
+    HttpResponseRedirect,
+    JsonResponse,
+)
 from django.middleware.csrf import get_token
+from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import translation
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
-from . import analytics, charts
+from . import analytics, charts, conf, icons
+
+#: Query parameters the chart page reads itself; the rest are the list's filters.
+CHART_PARAMS = ("by", "range")
 
 
 class PulseChangeList(ChangeList):
@@ -51,6 +61,10 @@ class PulseModelAdminMixin:
     * ``pulse_per_page_choices`` – the paginator's "Rows" menu; ``None`` hides it
     * ``pulse_sortable`` – a number field holding each row's position: rows
       can then be dragged into order on the change list
+    * ``pulse_chart`` – a "Chart" button that charts the rows matching the
+      list's current filters and search (``False`` hides it)
+    * ``pulse_chart_fields`` – the fields the chart may group by (defaults to
+      choice, boolean and foreign key fields)
     """
 
     change_list_template = "pulse_admin/change_list.html"
@@ -60,11 +74,19 @@ class PulseModelAdminMixin:
     pulse_kpi_days: int = 30
     pulse_per_page_choices: tuple[int, ...] | None = (25, 50, 100, 200)
     pulse_sortable: str | None = None
+    pulse_chart: bool = True
+    pulse_chart_fields: list[str] | None = None
+    pulse_chart_template = "pulse_admin/chart.html"
 
     def get_urls(self):
         info = self.opts.app_label, self.opts.model_name
         # Before Django's own URLs: their "<path:object_id>/" would match.
         return [
+            path(
+                "pulse-chart/",
+                self.admin_site.admin_view(self.pulse_chart_view),
+                name="%s_%s_pulse_chart" % info,
+            ),
             path(
                 "pulse-reorder/",
                 self.admin_site.admin_view(self.pulse_reorder_view),
@@ -86,7 +108,116 @@ class PulseModelAdminMixin:
             if self.pulse_show_kpis:
                 context["pulse_kpis"] = self.get_pulse_kpis(request, cl)
             context["pulse_sortable"] = self.get_pulse_sortable(request, cl)
+            context["pulse_chart_url"] = self.get_pulse_chart_url(request, cl)
         return response
+
+    # Chart this -------------------------------------------------------------
+
+    def get_pulse_date_field(self) -> str | None:
+        return self.pulse_date_field or analytics.get_date_field(self.model)
+
+    def get_pulse_chart_fields(self, request) -> list:
+        """Model fields the chart may group by. Only the model's own fields,
+        so a query string can never reach into related models."""
+        if self.pulse_chart_fields is None:
+            return analytics.breakdown_fields(self.model, limit=100)
+        found = []
+        for name in self.pulse_chart_fields:
+            try:
+                found.append(self.opts.get_field(name))
+            except FieldDoesNotExist:
+                continue
+        return [f for f in found if f.concrete and not f.many_to_many]
+
+    def get_pulse_chart_url(self, request, cl) -> str | None:
+        if not self.pulse_chart or cl.is_popup:
+            return None
+        if not (self.get_pulse_date_field() or self.get_pulse_chart_fields(request)):
+            return None
+        info = self.opts.app_label, self.opts.model_name
+        url = reverse("%s:%s_%s_pulse_chart" % (self.admin_site.name, *info))
+        return url + cl.get_query_string({ORDER_VAR: None})
+
+    def pulse_chart_view(self, request):
+        """Chart the rows the change list shows for the same query string:
+        new rows over time, or a count per value of one field (``?by=``)."""
+        if not self.pulse_chart or not self.has_view_or_change_permission(request):
+            raise PermissionDenied
+        info = self.opts.app_label, self.opts.model_name
+        list_url = reverse("%s:%s_%s_changelist" % (self.admin_site.name, *info))
+        # The ChangeList would take the chart's own parameters for lookups.
+        original = request.GET
+        filters = original.copy()
+        for name in CHART_PARAMS:
+            filters.pop(name, None)
+        request.GET = filters
+        try:
+            cl = self.get_changelist_instance(request)
+        except IncorrectLookupParameters:
+            return HttpResponseRedirect(f"{list_url}?{ERROR_FLAG}=1")
+        finally:
+            request.GET = original
+
+        date_field = self.get_pulse_date_field()
+        fields = {f.name: f for f in self.get_pulse_chart_fields(request)}
+        by = original.get("by", "")
+        if by not in fields:
+            by = "" if date_field else next(iter(fields), None)
+        if by is None:
+            raise PermissionDenied  # nothing to chart
+
+        base = filters.urlencode()
+        choices = []
+        if date_field:
+            choices.append({"value": "", "label": _("Over time")})
+        for name, model_field in fields.items():
+            choices.append({"value": name, "label": capfirst(str(model_field.verbose_name))})
+        for choice in choices:
+            query = "&".join(
+                part for part in (base, f"by={choice['value']}" if choice["value"] else "") if part
+            )
+            choice["url"] = "?" + query
+            choice["active"] = choice["value"] == by
+
+        name = capfirst(self.opts.verbose_name_plural)
+        days = conf.selected_range(request)
+        breakdown = None
+        if by:
+            breakdown = analytics.breakdown(
+                cl.queryset, fields[by], limit=conf.get("BREAKDOWN_LIMIT") * 2
+            )
+            chart = charts.bar_list(breakdown["items"])
+        else:
+            period = analytics.get_period(days)
+            values = analytics.time_series(cl.queryset, date_field, period)
+            chart = charts.line_chart(
+                period.labels,
+                [{"name": str(name), "values": values}],
+                title=_("New %(name)s") % {"name": self.opts.verbose_name_plural},
+                height="lg",
+            )
+        context = {
+            **self.admin_site.each_context(request),
+            "title": _("Chart: %(name)s") % {"name": name},
+            "subtitle": None,
+            "opts": self.opts,
+            "cl": cl,
+            "chart": chart,
+            "by": by,
+            "by_label": capfirst(str(fields[by].verbose_name)) if by else "",
+            "choices": choices,
+            "breakdown": breakdown,
+            "date_field": date_field,
+            "matching": cl.result_count,
+            "total": cl.full_result_count,
+            "filtered": base != "",
+            "list_url": list_url + (f"?{base}" if base else ""),
+            "pulse_ranges": conf.ranges(),
+            "pulse_range": days,
+            "icon": icons.svg("chart", size=22),
+        }
+        request.current_app = self.admin_site.name
+        return TemplateResponse(request, self.pulse_chart_template, context)
 
     # Rows per page ----------------------------------------------------------
 

@@ -7,9 +7,11 @@ import functools
 
 from django.contrib import admin
 from django.contrib.admin.options import IS_POPUP_VAR
+from django.contrib.admin.utils import quote
+from django.core.paginator import Paginator
 from django.http import Http404, JsonResponse
 from django.template.response import TemplateResponse
-from django.urls import path
+from django.urls import NoReverseMatch, path, reverse
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -29,6 +31,9 @@ class PulseAdminSite(admin.AdminSite):
 
     index_template = "pulse_admin/dashboard.html"
     insights_template = "pulse_admin/insights.html"
+    history_template = "pulse_admin/history.html"
+    #: Entries per page on the site-wide history.
+    history_per_page = 50
     #: Register the site-wide "Export selected to CSV" action.
     enable_csv_export = True
 
@@ -103,6 +108,11 @@ class PulseAdminSite(admin.AdminSite):
                 "pulse-admin/insights/<str:app_label>/<str:model_name>/",
                 self.admin_view(self.insights_view),
                 name="pulse_insights",
+            ),
+            path(
+                "pulse-admin/history/",
+                self.admin_view(self.history_view),
+                name="pulse_history",
             ),
         ]
         # Prepend so these win over the optional final catch-all view.
@@ -196,3 +206,97 @@ class PulseAdminSite(admin.AdminSite):
         }
         request.current_app = self.name
         return TemplateResponse(request, self.insights_template, context)
+
+    def history_view(self, request):
+        """Every admin change, newest first, on the models the user may view.
+        Filter with ``?model=app.model``, ``?user=<pk>`` and
+        ``?action=added|changed|deleted``."""
+        from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
+        from django.contrib.auth import get_user_model
+        from django.contrib.contenttypes.models import ContentType
+
+        visible = [
+            model
+            for model, model_admin in self._registry.items()
+            if model_admin.has_view_or_change_permission(request)
+        ]
+        types = ContentType.objects.get_for_models(*visible, for_concrete_models=False)
+        by_type = {ct.pk: model for model, ct in types.items()}
+        models = sorted(
+            (
+                {
+                    "value": conf.model_key(model),
+                    "label": capfirst(str(model._meta.verbose_name_plural)),
+                    "type": ct.pk,
+                }
+                for model, ct in types.items()
+            ),
+            key=lambda item: item["label"],
+        )
+        queryset = LogEntry.objects.filter(content_type_id__in=list(by_type)).select_related(
+            "user", "content_type"
+        )
+        actions = {"added": ADDITION, "changed": CHANGE, "deleted": DELETION}
+        chosen = {
+            "model": request.GET.get("model", ""),
+            "user": request.GET.get("user", ""),
+            "action": request.GET.get("action", ""),
+        }
+        model_type = next((m["type"] for m in models if m["value"] == chosen["model"]), None)
+        if model_type is not None:
+            queryset = queryset.filter(content_type_id=model_type)
+        else:
+            chosen["model"] = ""
+        if chosen["action"] in actions:
+            queryset = queryset.filter(action_flag=actions[chosen["action"]])
+        else:
+            chosen["action"] = ""
+        users = get_user_model()._default_manager.filter(
+            pk__in=queryset.values("user_id").distinct()
+        )
+        if chosen["user"].isdigit() and users.filter(pk=chosen["user"]).exists():
+            queryset = queryset.filter(user_id=chosen["user"])
+        else:
+            chosen["user"] = ""
+
+        page = Paginator(queryset.order_by("-action_time", "-pk"), self.history_per_page).get_page(
+            request.GET.get("p")
+        )
+        entries = []
+        for entry in page.object_list:
+            url = None
+            model = by_type[entry.content_type_id]
+            if not entry.is_deletion():
+                try:
+                    url = reverse(
+                        f"{self.name}:{model._meta.app_label}_{model._meta.model_name}_change",
+                        args=[quote(entry.object_id)],
+                    )
+                except NoReverseMatch:
+                    url = None
+            entries.append({"entry": entry, "url": url, "model": model._meta.verbose_name})
+
+        def page_url(number):
+            params = request.GET.copy()
+            params["p"] = number
+            return "?" + params.urlencode()
+
+        context = {
+            **self.each_context(request),
+            "title": _("History"),
+            "subtitle": None,
+            "entries": entries,
+            "page": page,
+            "prev_url": page_url(page.previous_page_number()) if page.has_previous() else None,
+            "next_url": page_url(page.next_page_number()) if page.has_next() else None,
+            "models": models,
+            "users": [
+                {"value": str(user.pk), "label": user.get_full_name() or user.get_username()}
+                for user in users.order_by(get_user_model().USERNAME_FIELD)
+            ],
+            "chosen": chosen,
+            "filtered": any(chosen.values()),
+            "icon": icons.svg("clock", size=22),
+        }
+        request.current_app = self.name
+        return TemplateResponse(request, self.history_template, context)
