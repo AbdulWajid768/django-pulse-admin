@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] – 2026-12-08
+
+First release on PyPI (0.1.0 was never published there).
+
 ### Added
 - macOS-style glass theme: translucent header and save bar, sidebar in the
   macOS source-list style, aligned label/field forms, readable change lists
@@ -62,7 +66,10 @@ All notable changes to this project are documented here. The format follows
   admin's `change_list_template`, so add-on buttons stay.
 - A read-only demo mode for the example project, with a Dockerfile and a
   Render blueprint.
-- Docs: a comparison with other admin themes, migration guides from Jazzmin,
+- A release workflow that builds, checks and publishes to PyPI with trusted
+  publishing when a `v*` tag is pushed.
+- Docs: a sourced comparison with Unfold, Jazzmin, django-admin-interface,
+  Grappelli, Baton and SimpleUI (`docs/comparison.md`), migration guides from Jazzmin,
   django-admin-interface and Unfold (`docs/migrating.md`), an accessibility
   statement (`docs/accessibility.md`) and a compatibility policy.
 
@@ -127,6 +134,9 @@ All notable changes to this project are documented here. The format follows
 - On Django 5.2 the theme toggle icon was cropped to half a shape.
 - A wide table could push the filter panel past the edge of the page.
 - A short change list on a tall window had an empty box under its rows.
+- On the login page a long site name ran past the card, phones hid the
+  environment badge, and the Log in button (like every input button) showed
+  no keyboard focus ring.
 
 ## [0.1.0] – 2026-11-30
 
@@ -150,3 +160,6 @@ First release.
 - Dependency-free, CSP-friendly SVG charts with table views and keyboard support.
 - System checks for installation order and settings typos.
 - Support for Django 5.2, 6.0 and 6.1 on Python 3.10+.
+
+[Unreleased]: https://github.com/AbdulWajid768/django-pulse-admin/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/AbdulWajid768/django-pulse-admin/releases/tag/v0.2.0
