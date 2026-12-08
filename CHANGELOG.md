@@ -25,9 +25,9 @@ All notable changes to this project are documented here. The format follows
   favicon, `LOGO = "monogram"`, and a `pulse_logo` block to replace the logo.
 - Pagination shows the range ("21–40 of 1,600 orders") and has first,
   previous, next and last buttons and a page box.
-- On desktop the change list fits the window: the search bar, actions and
-  pagination stay in place, the table scrolls under a sticky header row and
-  the filter panel scrolls on its own.
+- On a tall desktop window (at least 860px) the change list fits the window:
+  the search bar, actions and pagination stay in place, the table scrolls
+  under a sticky header row and the filter panel scrolls on its own.
 - Button classes `pa-button-secondary`, `pa-button-ghost`, `pa-button-danger`
   and `pa-button-sm`.
 - Related objects open in an in-page dialog instead of a popup window
@@ -76,6 +76,19 @@ All notable changes to this project are documented here. The format follows
   `filter_horizontal` selector are restyled to match the theme.
 - Sidebar badges are cached per user for `CACHE_TIMEOUT`.
 - The cache-busting hash covers every Pulse stylesheet and script.
+- The fixed change list layout needs a window at least 860px tall (was 600px);
+  shorter windows scroll the page, so the table is never squeezed to a few
+  rows.
+- On a phone the filter panel folds to its "Filter" heading, opened by a tap,
+  so the rows come first; it starts open when a filter is in use.
+- The last dashboard widget on a row widens to the row's end instead of
+  leaving a gap.
+- The rows, Columns and Views buttons wrap onto a new line together.
+- The filter panel is narrower on laptop-width windows, leaving the table room
+  for more columns.
+- An Appearance accent that would be hard to see (graphite in dark mode, a
+  pale custom colour in light mode) gets a shade with at least 3:1 contrast
+  against the page in that mode.
 
 ### Fixed
 - Breadcrumbs and content were misaligned with the sidebar on Django 6.
@@ -91,6 +104,18 @@ All notable changes to this project are documented here. The format follows
 - Choosing from the rows or language menu with the keyboard reloaded the page
   on the first arrow key; it now waits for Apply or Enter.
 - `PulseModelAdmin` replaced a custom `ChangeList`; it now extends it.
+- Customizing the dashboard made every widget spill about 34px into the row
+  below it.
+- The Appearance panel's corner and text-size controls shared a class with
+  the Admin activity bar, which put a grey box behind the bar's legend and
+  extra space above the controls.
+- The graphite swatch was invisible in dark mode.
+- Sort arrows in a sorted column header stacked under the label.
+- Django's `calc(100% - 270px)` cap on the rows left an empty strip next to the
+  filter panel.
+- Content scrolling under the header showed through it too clearly.
+- Opening the Appearance panel by script before choosing anything raised an
+  error.
 
 ## [0.1.0] – 2026-11-30
 

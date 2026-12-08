@@ -186,10 +186,11 @@ Every change list, with or without `PulseModelAdmin`, also gets:
   bookmarks keep working.
 - **Filter search**: a filter with more than ten choices gets a box that
   narrows the list.
-- **A fixed layout on desktop** (at least 1024px wide and 600px tall): the
+- **A fixed layout on desktop** (at least 1024px wide and 860px tall): the
   header, search bar, KPIs, actions bar and pagination stay put, only the
   table rows scroll (under a sticky header row), and the filter panel scrolls
-  on its own. Smaller screens scroll the page as usual.
+  on its own. Smaller or shorter windows scroll the page as usual, and on a
+  phone the filter panel folds to its heading.
 - **Richer pagination**: "21–40 of 1,600 orders", first, previous, next and
   last buttons, page numbers, and a page box (type a number, press Enter). It
   is Django's `admin/pagination.html`, so a project override of that template
