@@ -1903,8 +1903,15 @@ html[data-theme="dark"] .pulse .pa-logo-light {
   filter: grayscale(1);
 }
 
+/* The same block margins on both: Django gives the input a 4px bottom
+   margin only (through ".form-row .datetime input.vDateField"), which left
+   Today / Now 2px below it. */
 .pulse .datetime input,
+.pulse .form-row .datetime input.vDateField,
+.pulse .form-row .datetime input.vTimeField,
 .pulse .datetime .datetimeshortcuts {
+  margin-top: 2px;
+  margin-bottom: 2px;
   margin-inline-end: var(--pa-2);
   vertical-align: middle;
 }
@@ -2971,8 +2978,53 @@ html:not([dir="rtl"]) .pulse .clockbox {
   height: var(--pa-control-sm);
 }
 
+/* Django 5.2 and 6.0 style "#changelist .actions select" themselves (a
+   4px padding, their own border and, under 1024px, a background shorthand
+   that drops the chevron), which outranks the general select rules; say
+   them again here, and undo the phone rules' "width: 100%", which pushed the
+   button onto a line of its own. */
+.pulse #changelist .actions select:not([multiple]) {
+  width: auto;
+  margin-block: 0;
+  padding-block: 0;
+  padding-inline: var(--pa-3) var(--pa-8);
+  border: 0.5px solid var(--pa-border-strong);
+  border-radius: var(--pa-radius-sm);
+  background: var(--pa-field) var(--pa-chevron-updown) no-repeat right 8px center / 16px;
+  color: var(--pa-text);
+  font-size: var(--pa-text-base);
+  vertical-align: middle;
+}
+
+[dir="rtl"] .pulse #changelist .actions select:not([multiple]),
+.pulse[dir="rtl"] #changelist .actions select:not([multiple]) {
+  background-position: left 8px center;
+}
+
+.pulse #changelist .actions select:not([multiple]):hover {
+  border-color: color-mix(in srgb, var(--pa-text) 25%, transparent);
+}
+
+.pulse #changelist .actions select:not([multiple]):focus {
+  border-color: var(--pa-brand);
+}
+
+/* Phones: the select gives way so Go / Run stays on the action's line. */
+@media (max-width: 767px) {
+  .pulse #changelist .actions label {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
+  .pulse #changelist .actions select:not([multiple]) {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+}
+
 .pulse #changelist .actions .button {
   height: var(--pa-control-sm);
+  margin: 0; /* Django 5.2 and 6.0 add 10px a side under 1024px */
   padding: 0 var(--pa-3);
 }
 
