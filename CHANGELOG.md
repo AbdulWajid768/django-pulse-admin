@@ -124,6 +124,7 @@ All notable changes to this project are documented here. The format follows
 - On Django 5.2 and 6.0 the action dropdown lost its chevron and padding,
   and on phones its Go / Run button dropped to a line of its own.
 - "Today" and "Now" sat 2px below their date and time fields.
+- On Django 5.2 the theme toggle icon was cropped to half a shape.
 - A wide table could push the filter panel past the edge of the page.
 - A short change list on a tall window had an empty box under its rows.
 
