@@ -121,6 +121,9 @@ All notable changes to this project are documented here. The format follows
   panel dropped under the rows, the action bar ran 25px past the table, an
   empty date bar showed, help text and password fields left the field column,
   and the subtitle was not muted.
+- On Django 5.2 and 6.0 the action dropdown lost its chevron and padding,
+  and on phones its Go / Run button dropped to a line of its own.
+- "Today" and "Now" sat 2px below their date and time fields.
 - A wide table could push the filter panel past the edge of the page.
 - A short change list on a tall window had an empty box under its rows.
 
