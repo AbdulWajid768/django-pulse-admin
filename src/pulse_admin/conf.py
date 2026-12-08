@@ -105,11 +105,24 @@ DEFAULTS: dict[str, Any] = {
     # Ctrl/Cmd+Enter on forms. Each user can also turn single-key shortcuts
     # off from the "?" panel.
     "KEYBOARD_SHORTCUTS": True,
+    # Styles for django-import-export, django-simple-history, django-reversion,
+    # django-constance, django-modeltranslation and django-celery-beat, loaded
+    # only when one of them is installed.
+    "INTEGRATION_STYLES": True,
     # Change list
     "SHOW_INSIGHTS": True,
     "CSV_EXPORT_MAX_ROWS": None,
 }
 
+#: Apps whose admin pages pulse-integrations.css styles.
+INTEGRATION_APPS = (
+    "import_export",
+    "simple_history",
+    "reversion",
+    "constance",
+    "modeltranslation",
+    "django_celery_beat",
+)
 BADGE_KINDS = ("danger", "warning", "success", "info", "neutral")
 THEMES = ("indigo", "ocean", "emerald", "graphite")
 RADII = ("sharp", "default", "round")
@@ -226,3 +239,12 @@ def model_key(model) -> str:
 def is_excluded(model) -> bool:
     excluded = {item.lower() for item in get("EXCLUDE_FROM_ANALYTICS")}
     return model_key(model) in excluded or model._meta.app_label in excluded
+
+
+def integration_styles() -> bool:
+    """Whether to load pulse-integrations.css."""
+    from django.apps import apps
+
+    if not get("INTEGRATION_STYLES"):
+        return False
+    return any(apps.is_installed(name) for name in INTEGRATION_APPS)

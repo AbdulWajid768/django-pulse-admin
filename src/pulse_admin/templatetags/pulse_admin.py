@@ -38,6 +38,7 @@ def asset_version() -> str:
     digest = hashlib.sha256()
     for name in (
         "css/pulse.min.css",
+        "css/pulse-integrations.min.css",
         "js/pulse.js",
         "js/appearance.js",
         "js/frame.js",
@@ -112,6 +113,7 @@ def pulse_config(context) -> dict:
         "appearance": bool(conf.get("APPEARANCE_PANEL")),
         "toasts": bool(conf.get("TOAST_MESSAGES")),
         "customize": bool(conf.get("DASHBOARD_CUSTOMIZE")),
+        "integrations": conf.integration_styles(),
         "shortcuts": bool(conf.get("KEYBOARD_SHORTCUTS")),
         "themes": [(name, THEME_SWATCHES[name]) for name in conf.THEMES],
     }

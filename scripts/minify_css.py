@@ -1,4 +1,5 @@
-"""Minify pulse.css into pulse.min.css (pure Python, no dependencies).
+"""Minify pulse.css into pulse.min.css, and pulse-integrations.css into
+pulse-integrations.min.css (pure Python, no dependencies).
 
 Usage:  python scripts/minify_css.py [--check]
 
@@ -16,6 +17,10 @@ from pathlib import Path
 CSS_DIR = Path(__file__).resolve().parent.parent / "src/pulse_admin/static/pulse_admin/css"
 SOURCE = CSS_DIR / "pulse.css"
 TARGET = CSS_DIR / "pulse.min.css"
+FILES = [
+    (SOURCE, TARGET),
+    (CSS_DIR / "pulse-integrations.css", CSS_DIR / "pulse-integrations.min.css"),
+]
 
 _TOKENS = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|/\*.*?\*/', re.S)
 
@@ -41,16 +46,18 @@ def minify(css: str) -> str:
 
 
 def main(argv: list[str]) -> int:
-    result = minify(SOURCE.read_text(encoding="utf-8"))
-    if "--check" in argv:
-        current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
-        if current != result:
-            print("pulse.min.css is out of date: run python scripts/minify_css.py")
-            return 1
-        return 0
-    TARGET.write_text(result, encoding="utf-8")
-    print(f"{TARGET.name}: {len(result):,} bytes (from {SOURCE.stat().st_size:,})")
-    return 0
+    stale = 0
+    for source, target in FILES:
+        result = minify(source.read_text(encoding="utf-8"))
+        if "--check" in argv:
+            current = target.read_text(encoding="utf-8") if target.exists() else ""
+            if current != result:
+                print(f"{target.name} is out of date: run python scripts/minify_css.py")
+                stale = 1
+            continue
+        target.write_text(result, encoding="utf-8")
+        print(f"{target.name}: {len(result):,} bytes (from {source.stat().st_size:,})")
+    return stale
 
 
 if __name__ == "__main__":

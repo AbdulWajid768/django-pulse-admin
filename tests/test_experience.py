@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from django.test import override_settings
 
 from pulse_admin.templatetags.pulse_admin import pulse_conditions
 from tests.testapp.admin import CustomerAdmin
@@ -94,3 +95,17 @@ def test_change_form_carries_conditions(admin_client, db, monkeypatch):
     html = page(admin_client, "/admin/testapp/customer/add/")
     data = html.split('id="pulse-conditions" type="application/json">')[1].split("</script>")[0]
     assert json.loads(data) == {"email": {"tier": ["pro"]}}
+
+
+def test_integration_styles_load_only_with_an_add_on(admin_client, monkeypatch):
+    from django.apps import apps
+
+    from pulse_admin import conf
+
+    href = "pulse_admin/css/pulse-integrations.min.css"
+    assert href not in admin_client.get("/admin/").content.decode()
+    monkeypatch.setattr(apps, "is_installed", lambda name: name == "reversion")
+    assert conf.integration_styles() is True
+    assert href in admin_client.get("/admin/").content.decode()
+    with override_settings(PULSE_ADMIN={"INTEGRATION_STYLES": False, "CACHE_TIMEOUT": 0}):
+        assert conf.integration_styles() is False

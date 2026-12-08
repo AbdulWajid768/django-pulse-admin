@@ -177,3 +177,29 @@ def test_sortable_inline_is_marked(admin_client, db, monkeypatch):
     assert (
         '<span hidden data-pulse-sortable-inline="step_set" data-field="position"></span>' in page
     )
+
+
+def test_change_list_builds_on_the_next_template(admin_client, data, monkeypatch):
+    from django.contrib import admin as django_admin
+
+    from pulse_admin.options import PulseModelAdmin
+
+    class AddOnAdmin(django_admin.ModelAdmin):  # like django-reversion's VersionAdmin
+        change_list_template = "admin/addon_change_list.html"
+
+    class Both(PulseModelAdmin, AddOnAdmin):
+        pass
+
+    class Plain(PulseModelAdmin):
+        pass
+
+    site = django_admin.AdminSite()
+    assert Both(Customer, site).get_pulse_change_list_base() == "admin/addon_change_list.html"
+    assert Plain(Customer, site).get_pulse_change_list_base() == "admin/change_list.html"
+    # Rendered: Pulse's template extends the base it is given.
+    monkeypatch.setattr(
+        OrderAdmin, "get_pulse_change_list_base", lambda self: "testapp/base_list.html"
+    )
+    page = admin_client.get("/admin/testapp/order/").content.decode()
+    assert "<!-- add-on list -->" in page
+    assert "pa-kpis" in page

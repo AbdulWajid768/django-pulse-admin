@@ -100,7 +100,23 @@ class PulseModelAdminMixin:
         # (from the project or another package) keeps working.
         return pulse_changelist(super().get_changelist(request, **kwargs))
 
+    def get_pulse_change_list_base(self) -> str:
+        """The template Pulse's change list builds on: the next
+        ``change_list_template`` in the class hierarchy (from another admin
+        add-on, django-reversion for example), else Django's own."""
+        own = PulseModelAdminMixin.change_list_template
+        mro = type(self).__mro__
+        for klass in mro[mro.index(PulseModelAdminMixin) + 1 :]:
+            template = klass.__dict__.get("change_list_template")
+            if template and template != own:
+                return template
+        return "admin/change_list.html"
+
     def changelist_view(self, request, extra_context=None):
+        extra_context = {
+            "pulse_change_list_base": self.get_pulse_change_list_base(),
+            **(extra_context or {}),
+        }
         response = super().changelist_view(request, extra_context)
         context = getattr(response, "context_data", None)
         if context and "cl" in context:
