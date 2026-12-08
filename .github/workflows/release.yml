@@ -1,0 +1,97 @@
+name: release
+
+# Push a tag such as v0.2.0 to publish that version to PyPI. Run the workflow
+# by hand ("Run workflow" on the Actions tab) to publish to TestPyPI instead.
+# Both use PyPI trusted publishing: no API token is stored in the repository.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Tag matches the package version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(python -c "import re, pathlib; print(re.search(r'__version__ = \"(.+?)\"', pathlib.Path('src/pulse_admin/__init__.py').read_text()).group(1))")
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match __version__ ${version}"
+            exit 1
+          fi
+      - name: Minified CSS is up to date
+        run: python scripts/minify_css.py --check
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  smoke-test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { python: "3.10", django: "5.2" }
+          - { python: "3.14", django: "6.1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Install the built wheel, not the source tree
+        run: pip install "Django~=${{ matrix.django }}.0" dist/*.whl "pytest>=8" "pytest-django>=4.9"
+      - name: Run the tests against the installed wheel
+        # src/ is moved aside so the tests import the wheel. test_assets reads
+        # the source tree; the build job already checks the minified CSS.
+        run: |
+          mv src src.unused
+          pytest -p no:cacheprovider -o pythonpath=. -q --ignore=tests/test_assets.py
+
+  pypi:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/django-pulse-admin/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  testpypi:
+    if: github.event_name == 'workflow_dispatch'
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/django-pulse-admin/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/

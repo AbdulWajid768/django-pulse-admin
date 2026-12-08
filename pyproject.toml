@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -30,6 +30,7 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
     "Topic :: Software Development :: User Interfaces",
+    "Typing :: Typed",
 ]
 dependencies = ["Django>=5.2"]
 
@@ -38,6 +39,7 @@ test = ["pytest>=8", "pytest-django>=4.9", "pytest-cov>=5"]
 
 [project.urls]
 Homepage = "https://github.com/AbdulWajid768/django-pulse-admin"
+Source = "https://github.com/AbdulWajid768/django-pulse-admin"
 Documentation = "https://github.com/AbdulWajid768/django-pulse-admin#readme"
 Changelog = "https://github.com/AbdulWajid768/django-pulse-admin/blob/main/CHANGELOG.md"
 Issues = "https://github.com/AbdulWajid768/django-pulse-admin/issues"
