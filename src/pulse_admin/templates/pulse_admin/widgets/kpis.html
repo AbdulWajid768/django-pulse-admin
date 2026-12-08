@@ -13,6 +13,7 @@
           <span class="pa-muted">{% translate 'Total records' %}</span>
         {% endif %}
       </div>
+      {% if tile.target %}<div class="pa-kpi-target{% if tile.target.met %} is-met{% endif %}">{{ tile.target.bar }}<span>{% blocktranslate with percent=tile.target.percent goal=tile.target.goal %}{{ percent }}% of {{ goal }} target{% endblocktranslate %}</span></div>{% endif %}
       {% if tile.sparkline %}<div class="pa-kpi-spark">{{ tile.sparkline }}</div>{% endif %}
     </a>
   {% empty %}

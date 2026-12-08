@@ -1,0 +1,11 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=user.get_short_name|default:user.get_username %}Hello {{ name }},{% endblocktranslate %}
+
+{% blocktranslate %}Here is what changed in the last {{ days }} days.{% endblocktranslate %}
+{% for row in rows %}
+{{ row.name }}: {{ row.total }}{% if row.new is not None %} ({% blocktranslate with count=row.new %}{{ count }} new{% endblocktranslate %}{% if row.delta is not None %}, {{ row.delta|stringformat:"+g" }}%{% endif %}){% endif %}{% if row.url %}
+  {{ row.url }}{% endif %}{% endfor %}
+{% if activity %}
+{% blocktranslate with added=activity.additions changed=activity.changes deleted=activity.deletions %}Admin activity: {{ added }} added, {{ changed }} changed, {{ deleted }} deleted.{% endblocktranslate %}
+{% endif %}{% if dashboard_url %}
+{% translate 'Open the dashboard:' %} {{ dashboard_url }}
+{% endif %}{% endautoescape %}

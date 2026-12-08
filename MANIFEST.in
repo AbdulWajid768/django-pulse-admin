@@ -1,5 +1,5 @@
 include LICENSE README.md CHANGELOG.md
-recursive-include src/pulse_admin/templates *.html
+recursive-include src/pulse_admin/templates *.html *.txt
 recursive-include src/pulse_admin/static *
 include src/pulse_admin/py.typed
 prune tests

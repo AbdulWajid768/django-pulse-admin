@@ -357,6 +357,19 @@ def bar_list(items: Sequence[dict], *, value_label=compact, slot: int = 1) -> Sa
     return format_html('<ol class="pa-bars">{}</ol>', mark_safe("".join(rows)))
 
 
+def progress_bar(percent: float) -> SafeString:
+    """A thin bar filled to ``percent`` (capped at 100), drawn without inline
+    styles so it works under a strict Content Security Policy."""
+    width = max(0.0, min(100.0, float(percent)))
+    return format_html(
+        '<svg class="pa-bar pa-progress{}" viewBox="0 0 100 10" preserveAspectRatio="none" '
+        'aria-hidden="true"><rect class="pa-bar-track" x="0" y="0" width="100" height="10"></rect>'
+        '<rect class="pa-bar-fill" x="0" y="0" width="{}" height="10"></rect></svg>',
+        " pa-progress-met" if percent >= 100 else "",
+        round(width, 2),
+    )
+
+
 def segmented_bar(items: Sequence[dict]) -> SafeString:
     """One whole split into parts, with a legend: ``[{"label", "value", "slot"?}]``."""
     total = sum(float(item["value"]) for item in items)

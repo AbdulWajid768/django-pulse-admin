@@ -1,0 +1,1 @@
+{% load i18n %}{% blocktranslate with site=site_header days=days %}{{ site }}: the last {{ days }} days{% endblocktranslate %}

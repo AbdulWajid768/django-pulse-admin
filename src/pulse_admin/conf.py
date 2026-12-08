@@ -42,6 +42,11 @@ DEFAULTS: dict[str, Any] = {
     "DEFAULT_RANGE": 30,
     "KPI_MODELS": None,
     "MAX_KPIS": 4,
+    # {"app.model": n}: aim for n new records every 30 days. KPI tiles show
+    # progress towards it, scaled to the chosen period.
+    "KPI_TARGETS": {},
+    # Let each user hide and reorder dashboard widgets (kept in the browser).
+    "DASHBOARD_CUSTOMIZE": True,
     "RECENT_ACTIONS_LIMIT": 8,
     # Analytics
     "MODEL_DATE_FIELDS": {},

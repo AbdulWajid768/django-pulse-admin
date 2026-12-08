@@ -1,0 +1,15 @@
+{% extends "pulse_admin/widgets/card.html" %}
+{% load i18n %}
+{% block actions %}<span class="pa-health-summary pa-health-{{ worst }}">{% if worst == "ok" %}{% translate 'All good' %}{% elif worst == "warning" %}{% translate 'Needs a look' %}{% else %}{% translate 'Problem' %}{% endif %}</span>{% endblock %}
+{% block body %}
+<ul class="pa-health">
+  {% for check in checks %}
+  <li class="pa-health-item">
+    <span class="pa-health-dot pa-health-{{ check.status }}" aria-hidden="true"></span>
+    <span class="visually-hidden">{% if check.status == "ok" %}{% translate 'OK:' %}{% elif check.status == "warning" %}{% translate 'Warning:' %}{% else %}{% translate 'Error:' %}{% endif %}</span>
+    <span class="pa-health-label">{{ check.label }}</span>
+    <span class="pa-health-detail">{{ check.detail }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

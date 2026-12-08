@@ -16,7 +16,7 @@ from django.conf import settings
 from django.template.loader import render_to_string
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
-from django.utils.text import capfirst
+from django.utils.text import capfirst, slugify
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -169,6 +169,13 @@ class Dashboard:
                     request=self.request,
                 )
             rendered.append({"widget": widget, "html": html, "span": widget.span})
+        # Stable ids, so each user's layout (kept in the browser) survives
+        # reloads: the class name and title, numbered when repeated.
+        seen: dict[str, int] = {}
+        for item in rendered:
+            base = slugify(f"{type(item['widget']).__name__} {item['widget'].title}")
+            seen[base] = seen.get(base, 0) + 1
+            item["id"] = base if seen[base] == 1 else f"{base}-{seen[base]}"
         return rendered
 
 
@@ -262,6 +269,8 @@ class KPIWidget(Widget):
     template_name = "pulse_admin/widgets/kpis.html"
     #: Optional explicit list of ``"app.model"`` keys; defaults to ``KPI_MODELS``.
     models: Any = None
+    #: ``{"app.model": n}`` new records per 30 days; defaults to ``KPI_TARGETS``.
+    targets: Any = None
 
     def get_context_data(self, dashboard):
         entries = dashboard.kpi_models
@@ -285,9 +294,28 @@ class KPIWidget(Widget):
                         % {"name": entry.name.lower(), "unit": dashboard.period.granularity},
                     ),
                     "icon": icons.svg(entry.icon, size=18),
+                    "target": self.get_target(dashboard, entry, stats),
                 }
             )
         return {"tiles": tiles}
+
+    def get_target(self, dashboard, entry, stats) -> dict | None:
+        """Progress towards the model's target, scaled to the period."""
+        targets = self.targets if self.targets is not None else conf.get("KPI_TARGETS")
+        try:
+            per_month = float((targets or {}).get(entry.key) or 0)
+        except (TypeError, ValueError):
+            return None
+        if per_month <= 0 or stats["current"] is None:
+            return None
+        goal = max(1, round(per_month * dashboard.period.days / 30))
+        percent = round(stats["current"] / goal * 100)
+        return {
+            "goal": charts.compact(goal),
+            "percent": percent,
+            "met": percent >= 100,
+            "bar": charts.progress_bar(percent),
+        }
 
 
 class TrendWidget(Widget):
@@ -546,6 +574,132 @@ def _per_period(dashboard) -> str:
     return _("Last %(days)s days") % {"days": dashboard.days}
 
 
+# ---------------------------------------------------------------------------
+# Health
+# ---------------------------------------------------------------------------
+
+
+def _check(label, run) -> dict:
+    """Run one health check; any error becomes a failed check, never a crash."""
+    try:
+        status, detail = run()
+    except Exception as exc:
+        logger.warning("Pulse Admin health check %r failed: %s", str(label), exc)
+        status, detail = "error", f"{type(exc).__name__}: {exc}"[:160]
+    return {"label": label, "status": status, "detail": detail}
+
+
+def check_databases():
+    from time import perf_counter
+
+    from django.db import connections
+
+    results = []
+    for alias in connections:
+
+        def run(alias=alias):
+            started = perf_counter()
+            with connections[alias].cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+            elapsed = (perf_counter() - started) * 1000
+            return ("ok" if elapsed < 250 else "warning"), _("%(ms)d ms") % {"ms": elapsed}
+
+        results.append(_check(_("Database “%(alias)s”") % {"alias": alias}, run))
+    return results
+
+
+def check_cache():
+    def run():
+        cache = analytics._cache()
+        cache.set("pulse:health:ping", "pong", 10)
+        if cache.get("pulse:health:ping") != "pong":
+            return "warning", _("Values are not kept (a dummy cache?)")
+        return "ok", conf.get("CACHE_ALIAS")
+
+    return [_check(_("Cache"), run)]
+
+
+def check_migrations():
+    from django.db import DEFAULT_DB_ALIAS, connections
+    from django.db.migrations.executor import MigrationExecutor
+
+    def run():
+        executor = MigrationExecutor(connections[DEFAULT_DB_ALIAS])
+        plan = executor.migration_plan(executor.loader.graph.leaf_nodes())
+        if plan:
+            return "warning", _("%(count)d not applied") % {"count": len(plan)}
+        return "ok", _("Up to date")
+
+    return [_check(_("Migrations"), run)]
+
+
+def check_debug():
+    if settings.DEBUG:
+        return [
+            {"label": "DEBUG", "status": "warning", "detail": _("On: turn it off in production")}
+        ]
+    return [{"label": "DEBUG", "status": "ok", "detail": _("Off")}]
+
+
+def check_celery(app, timeout: float = 1.0):
+    def run():
+        replies = conf.resolve(app).control.ping(timeout=timeout) or []
+        if not replies:
+            return "error", _("No workers answered")
+        return "ok", _("%(count)d workers") % {"count": len(replies)}
+
+    return [_check(_("Celery workers"), run)]
+
+
+class HealthWidget(Widget):
+    """Superusers only: is the database answering, does the cache keep
+    values, are migrations applied, is DEBUG off, and (opt-in) are Celery
+    workers up. Results are cached for ``CACHE_TIMEOUT``; a failing check
+    shows as red instead of breaking the dashboard.
+
+    Options: ``celery_app`` (a Celery app or its dotted path) adds a worker
+    ping, ``celery_timeout`` (seconds) bounds it, and ``checks`` adds your own
+    callables returning ``[{"label", "status": "ok"|"warning"|"error", "detail"}]``.
+    """
+
+    title = gettext_lazy("System health")
+    icon = "shield"
+    width = "third"
+    template_name = "pulse_admin/widgets/health.html"
+    superuser_only = True
+    celery_app: Any = None
+    celery_timeout: float = 1.0
+    checks: Any = ()
+
+    def get_checks(self) -> list:
+        found = [check_databases, check_cache, check_migrations, check_debug]
+        if self.celery_app:
+            found.append(lambda: check_celery(self.celery_app, self.celery_timeout))
+        for extra in self.checks:
+            func = conf.resolve(extra)
+            found.append(lambda func=func: [_check(getattr(func, "__name__", "check"), func)])
+        return found
+
+    def run_checks(self) -> list[dict]:
+        results = []
+        for check in self.get_checks():
+            try:
+                results.extend(check())
+            except Exception as exc:  # a check that breaks its own contract
+                logger.warning("Pulse Admin health check failed: %s", exc)
+                results.append({"label": "?", "status": "error", "detail": type(exc).__name__})
+        return results
+
+    def get_context_data(self, dashboard):
+        results = analytics._cached(f"pulse:health:{id(type(self))}", self.run_checks)
+        worst = "ok"
+        for item in results:
+            if item["status"] == "error" or (item["status"] == "warning" and worst == "ok"):
+                worst = item["status"]
+        return {"checks": results, "worst": worst}
+
+
 DEFAULT_WIDGETS = [
     KPIWidget,
     TrendWidget,
@@ -569,6 +723,7 @@ __all__ = [
     "MetricWidget",
     "ChartWidget",
     "HTMLWidget",
+    "HealthWidget",
     "DEFAULT_WIDGETS",
     "build_widget",
 ]

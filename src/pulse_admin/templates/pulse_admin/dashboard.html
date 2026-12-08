@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n pulse_admin %}
+{% load i18n static pulse_admin %}
 
 {% block bodyclass %}{{ block.super }} dashboard pa-dashboard-page{% endblock %}
 {% block coltype %}colM{% endblock %}
@@ -11,18 +11,26 @@
     <h1>{{ title }}</h1>
     <p class="pa-muted">{% blocktranslate with name=user.get_short_name|default:user.get_username %}Welcome back, {{ name }}. Here’s what changed in the last {{ pulse_range }} days.{% endblocktranslate %}</p>
   </div>
-  {% include "pulse_admin/includes/range_picker.html" %}
+  <div class="pa-head-actions">
+    {% include "pulse_admin/includes/range_picker.html" %}
+    {% pulse_config as pulse %}{% if pulse.customize and pulse_widgets|length > 1 %}<button type="button" class="button pa-button-secondary" data-pulse-customize hidden aria-pressed="false">{% pulse_icon "sliders" 16 %} <span>{% translate 'Customize' %}</span></button>{% endif %}
+  </div>
 </div>
 {% endblock %}
 
 {% block content %}
 <div id="content-main" class="pa-dashboard">
   {% for item in pulse_widgets %}
-    <section class="pa-widget pa-span-{{ item.span }}">{{ item.html }}</section>
+    <section class="pa-widget pa-span-{{ item.span }}" data-pulse-widget="{{ item.id }}" aria-label="{{ item.widget.title }}">{{ item.html }}</section>
   {% empty %}
     <div class="pa-card pa-empty">{% translate 'No widgets are configured for this dashboard.' %}</div>
   {% endfor %}
 </div>
+{% pulse_config as pulse %}{% if pulse.customize and pulse_widgets|length > 1 %}
+<div id="pulse-dashboard-i18n" hidden data-user="{{ user.pk }}" data-done="{% translate 'Done' %}" data-customize="{% translate 'Customize' %}" data-hide="{% translate 'Hide' %}" data-show="{% translate 'Show' %}" data-earlier="{% translate 'Move earlier' %}" data-later="{% translate 'Move later' %}" data-hidden="{% translate 'Hidden widgets' %}" data-reset="{% translate 'Reset layout' %}"></div>
+{# Not deferred: puts each user's layout in place before the dashboard is painted. #}
+<script src="{% static 'pulse_admin/js/dashboard.js' %}?v={{ pulse.asset_version }}"{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}></script>
+{% endif %}
 {% endblock %}
 
 {% block sidebar %}{% endblock %}

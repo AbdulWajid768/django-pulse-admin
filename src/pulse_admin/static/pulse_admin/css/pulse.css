@@ -3875,6 +3875,116 @@ html:not([dir="rtl"]) .pulse .clockbox {
   container-type: inline-size;
 }
 
+/* Customizing the dashboard: each widget gets move and hide buttons. */
+.pulse .pa-widget-tools,
+.pulse .pa-dashboard-reset[hidden],
+.pulse [data-pulse-customize][hidden] {
+  display: none;
+}
+
+.pulse .pa-customizing > .pa-widget {
+  border-radius: var(--pa-radius-lg, var(--pa-radius));
+  outline: 1.5px dashed var(--pa-border-strong);
+  outline-offset: 4px;
+}
+
+.pulse .pa-customizing .pa-widget-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pa-1);
+  margin: 0 0 var(--pa-2);
+}
+
+.pulse .pa-widget-tools button {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 var(--pa-2);
+  border: 0.5px solid var(--pa-border-strong);
+  border-radius: var(--pa-radius-sm);
+  background: var(--pa-surface);
+  color: var(--pa-text);
+  font: 500 var(--pa-text-sm) / 1 var(--pa-font);
+  cursor: pointer;
+}
+
+.pulse .pa-widget-tools button:hover {
+  background: var(--pa-fill);
+}
+
+.pulse .pa-customizing > .pa-widget-off > :not(.pa-widget-tools) {
+  opacity: 0.4;
+}
+
+/* KPI targets */
+.pulse .pa-kpi-target {
+  display: grid;
+  gap: var(--pa-1);
+  margin-top: var(--pa-2);
+  color: var(--pa-muted);
+  font-size: var(--pa-text-sm);
+}
+
+.pulse .pa-progress {
+  color: var(--pa-brand);
+}
+
+.pulse .pa-progress-met {
+  color: var(--pa-good);
+}
+
+/* System health */
+.pulse .pa-health-summary {
+  padding: 2px var(--pa-2);
+  border-radius: 999px;
+  font-size: var(--pa-text-sm);
+  font-weight: 600;
+}
+
+.pulse .pa-health-summary.pa-health-ok { background: var(--pa-good-bg); color: var(--pa-good); }
+.pulse .pa-health-summary.pa-health-warning { background: var(--pa-warn-bg); color: var(--pa-warn); }
+.pulse .pa-health-summary.pa-health-error { background: var(--pa-bad-bg); color: var(--pa-bad); }
+
+.pulse .pa-health {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pulse .pa-health-item {
+  display: flex;
+  align-items: center;
+  gap: var(--pa-2);
+  padding: var(--pa-2) 0;
+  border-top: 0.5px solid var(--pa-border);
+}
+
+.pulse .pa-health-item:first-child {
+  border-top: 0;
+}
+
+.pulse .pa-health-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.pulse .pa-health-dot.pa-health-ok { background: var(--pa-good); }
+.pulse .pa-health-dot.pa-health-warning { background: var(--pa-warn); }
+.pulse .pa-health-dot.pa-health-error { background: var(--pa-bad); }
+
+.pulse .pa-health-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--pa-text);
+}
+
+.pulse .pa-health-detail {
+  color: var(--pa-muted);
+  font-size: var(--pa-text-sm);
+  text-align: end;
+}
+
 /* KPI rows go 4 -> 2x2 -> 1 instead of leaving a lone tile on a second row. */
 @container (max-width: 860px) {
   .pulse .pa-kpis:not(.pa-kpis-compact) {

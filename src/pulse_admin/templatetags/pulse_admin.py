@@ -42,6 +42,7 @@ def asset_version() -> str:
         "js/appearance.js",
         "js/frame.js",
         "js/views.js",
+        "js/dashboard.js",
     ):
         digest.update((STATIC_DIR / name).read_bytes())
     return digest.hexdigest()[:10]
@@ -110,6 +111,7 @@ def pulse_config(context) -> dict:
         "text_size": conf.text_size(),
         "appearance": bool(conf.get("APPEARANCE_PANEL")),
         "toasts": bool(conf.get("TOAST_MESSAGES")),
+        "customize": bool(conf.get("DASHBOARD_CUSTOMIZE")),
         "shortcuts": bool(conf.get("KEYBOARD_SHORTCUTS")),
         "themes": [(name, THEME_SWATCHES[name]) for name in conf.THEMES],
     }

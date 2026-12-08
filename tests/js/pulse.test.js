@@ -16,6 +16,10 @@ const VIEWS = fs.readFileSync(
   path.join(__dirname, "../../src/pulse_admin/static/pulse_admin/js/views.js"),
   "utf8"
 );
+const DASHBOARD = fs.readFileSync(
+  path.join(__dirname, "../../src/pulse_admin/static/pulse_admin/js/dashboard.js"),
+  "utf8"
+);
 const APPEARANCE = fs.readFileSync(
   path.join(__dirname, "../../src/pulse_admin/static/pulse_admin/js/appearance.js"),
   "utf8"
@@ -1533,4 +1537,89 @@ test("saved views wait for the page to load", async () => {
   assert.equal(window.document.querySelector(".pa-views"), null);
   window.document.dispatchEvent(new window.Event("DOMContentLoaded"));
   assert.ok(window.document.querySelector(".pa-views"));
+});
+
+// ------------------------------------------------- dashboard layout
+
+const BOARD = `<button data-pulse-customize hidden aria-pressed="false"><span>Customize</span></button>
+  <div id="content-main">
+    <section data-pulse-widget="a" aria-label="A">A</section>
+    <section data-pulse-widget="b" aria-label="B">B</section>
+    <section data-pulse-widget="c" aria-label="C">C</section>
+  </div>
+  <div id="pulse-dashboard-i18n" hidden data-user="3" data-done="Fini" data-hide="Masquer" data-show="Afficher"></div>`;
+const BOARD_KEY = "pulse.dashboard.3";
+const order = (window) => [...window.document.querySelectorAll("[data-pulse-widget]")].map((s) => s.dataset.pulseWidget + (s.hidden ? "-" : ""));
+
+test("the saved dashboard layout is applied at once", async () => {
+  const window = await setup(BOARD, {
+    script: DASHBOARD,
+    storage: { [BOARD_KEY]: JSON.stringify({ order: ["c", "gone", "a"], hidden: ["a"] }) },
+  });
+  // Saved ones first, new widgets (b) after; hidden stays out of view.
+  assert.deepEqual(order(window), ["c", "a-", "b"]);
+  assert.equal(window.document.querySelector("[data-pulse-customize]").hidden, false);
+});
+
+test("customizing moves, hides and resets widgets", async () => {
+  const window = await setup(BOARD, { script: DASHBOARD });
+  const doc = window.document;
+  const toggle = doc.querySelector("[data-pulse-customize]");
+  toggle.click();
+  assert.equal(toggle.getAttribute("aria-pressed"), "true");
+  assert.equal(toggle.textContent, "Fini");
+  assert.ok(doc.getElementById("content-main").classList.contains("pa-customizing"));
+  const reset = doc.querySelector(".pa-dashboard-reset");
+  assert.equal(reset.hidden, false);
+  const tools = (id) => doc.querySelector(`[data-pulse-widget="${id}"] .pa-widget-tools`).querySelectorAll("button");
+  assert.equal(tools("b")[0].getAttribute("aria-label"), "Move earlier: B");
+
+  tools("b")[0].click(); // b before a
+  assert.deepEqual(order(window), ["b", "a", "c"]);
+  tools("b")[0].click(); // already first: stays
+  tools("c")[1].click(); // already last: stays
+  tools("a")[1].click(); // a after c
+  assert.deepEqual(order(window), ["b", "c", "a"]);
+  const hide = tools("c")[2];
+  hide.click();
+  assert.equal(hide.textContent, "Afficher");
+  assert.equal(hide.getAttribute("aria-pressed"), "true");
+  // Still shown, dimmed, while customizing.
+  assert.deepEqual(order(window), ["b", "c", "a"]);
+  assert.ok(doc.querySelector('[data-pulse-widget="c"]').classList.contains("pa-widget-off"));
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(BOARD_KEY)), { order: ["b", "c", "a"], hidden: ["c"] });
+
+  toggle.click(); // done
+  assert.deepEqual(order(window), ["b", "c-", "a"]);
+  assert.equal(toggle.textContent, "Customize");
+  assert.equal(reset.hidden, true);
+  toggle.click(); // tools are made once
+  assert.equal(doc.querySelectorAll(".pa-widget-tools").length, 3);
+  tools("c")[2].click(); // show again
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(BOARD_KEY)).hidden, []);
+  reset.click();
+  assert.equal(window.localStorage.getItem(BOARD_KEY), null);
+  assert.deepEqual(order(window), ["a", "b", "c"]);
+});
+
+test("the dashboard layout copes without storage, data or a button", async () => {
+  const broken = await setup(BOARD, { script: DASHBOARD, brokenStorage: true });
+  const toggle = broken.document.querySelector("[data-pulse-customize]");
+  toggle.click();
+  broken.document.querySelector(".pa-widget-hide").click(); // does not throw
+  broken.document.querySelector(".pa-dashboard-reset").click();
+  assert.deepEqual(order(broken), ["a", "b", "c"]);
+  const junk = await setup(BOARD, { script: DASHBOARD, storage: { [BOARD_KEY]: '{"order": 1, "hidden": "x"}' } });
+  assert.deepEqual(order(junk), ["a", "b", "c"]);
+  const noButton = await setup(`<div id="content-main"><section data-pulse-widget="a">A</section></div>`, {
+    script: DASHBOARD,
+    storage: { "pulse.dashboard.0": '{"hidden": ["a"]}' },
+  });
+  assert.deepEqual(order(noButton), ["a-"]);
+  const nothing = await setup("<p></p>", { script: DASHBOARD });
+  assert.equal(nothing.document.querySelector(".pa-dashboard-reset"), null);
+  // No <span> inside the button: its own text changes.
+  const plain = await setup(BOARD.replace("<span>Customize</span>", "Customize"), { script: DASHBOARD });
+  plain.document.querySelector("[data-pulse-customize]").click();
+  assert.equal(plain.document.querySelector("[data-pulse-customize]").textContent, "Fini");
 });
