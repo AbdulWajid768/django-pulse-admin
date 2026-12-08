@@ -73,17 +73,19 @@ December 2026; corrections welcome):
 
 | | Pulse Admin | Jazzmin | django-admin-interface | Unfold |
 |---|---|---|---|---|
-| **Installed by** | two entries in `INSTALLED_APPS` | an app above the admin and a `JAZZMIN_SETTINGS` dict | two apps and `migrate` | an app above the admin, and each `ModelAdmin` inherits `unfold.admin.ModelAdmin` |
-| **Theme configured in** | `PULSE_ADMIN` setting | settings and a UI builder | the admin itself (stored in the database) | `UNFOLD` setting |
+| **Installed by** | two entries in `INSTALLED_APPS` | an app above the admin (every setting optional) | two apps and `migrate` | an app above the admin, and each `ModelAdmin` inherits `unfold.admin.ModelAdmin` |
+| **Theme configured in** | `PULSE_ADMIN` setting | settings and a live customiser | the admin itself (stored in the database) | `UNFOLD` setting |
 | **Database tables** | none | none | yes (themes) | none |
-| **Front end** | one stylesheet and plain JavaScript | AdminLTE, Bootstrap, Font Awesome | CSS on top of Django's admin | Tailwind, Alpine.js, HTMX, Chart.js |
+| **Front end** | one stylesheet and plain JavaScript | AdminLTE 4, Bootstrap 5 | CSS on top of Django's admin | Tailwind, Alpine.js, HTMX, Chart.js |
 | **Dashboard** | analytics from your models, no code | record counts for chosen models | Django's index | components you fill with your own data |
 
 When something else fits better: choose **Unfold** for its component library
 and Tailwind styling if you are happy to change your `ModelAdmin` base classes;
 **django-admin-interface** if non-developers should edit the theme in the admin;
-**Jazzmin** for Bootswatch themes. Moving from one of them? See
-[docs/migrating.md](docs/migrating.md).
+**Jazzmin** for Bootswatch themes. The [full comparison](https://github.com/AbdulWajid768/django-pulse-admin/blob/main/docs/comparison.md)
+also covers Grappelli, Baton and SimpleUI, with versions, licences and
+features. Moving from one of them? See the
+[migration guides](https://github.com/AbdulWajid768/django-pulse-admin/blob/main/docs/migrating.md).
 
 ## Installation
 
@@ -628,7 +630,7 @@ Keyboard shortcuts (press **?** for the list):
 
 Single-key shortcuts can be turned off by each user in the **?** panel (for
 screen reader and speech input users) or for everyone with
-`KEYBOARD_SHORTCUTS = False`. See [docs/accessibility.md](docs/accessibility.md)
+`KEYBOARD_SHORTCUTS = False`. See [docs/accessibility.md](https://github.com/AbdulWajid768/django-pulse-admin/blob/main/docs/accessibility.md)
 for what has been checked and the known gaps.
 
 ## Compatibility
@@ -652,7 +654,7 @@ don't:
 If a new Django release changes one of these, Pulse gets a patch release.
 Pulse follows [Semantic Versioning](https://semver.org/): settings and
 `PulseModelAdmin` attributes are not removed or renamed in a minor release,
-and changes are listed in the [changelog](CHANGELOG.md).
+and changes are listed in the [changelog](https://github.com/AbdulWajid768/django-pulse-admin/blob/main/CHANGELOG.md).
 
 ## Try the demo
 

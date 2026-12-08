@@ -56,6 +56,9 @@ work (skip links, ARIA labels, `visually-hidden` text), and no front-end build.
 
 ### How existing themes compare
 
+*Written before 0.1.0 and kept as a record; the current, sourced comparison is
+in [comparison.md](comparison.md).*
+
 * **Unfold** – Tailwind based, broad feature set (dashboard, command palette),
   very active; requires using its own `ModelAdmin` subclass across the project.
 * **Jazzmin** – Bootstrap/AdminLTE skin, easiest to install, configured through
