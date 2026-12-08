@@ -1,0 +1,13 @@
+# Render blueprint for the read-only Pulse Admin demo (example/Dockerfile).
+# Nothing is deployed until someone creates a Blueprint from this file.
+services:
+  - type: web
+    name: pulse-admin-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./example/Dockerfile
+    dockerContext: .
+    healthCheckPath: /admin/login/
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true

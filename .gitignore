@@ -12,3 +12,4 @@ htmlcov/
 example/db.sqlite3
 tests/js/node_modules/
 .DS_Store
+example/staticfiles/

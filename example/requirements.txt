@@ -1,0 +1,4 @@
+# For the hosted demo (see Dockerfile). Pulse itself is installed from the
+# repository checkout.
+gunicorn>=23
+whitenoise>=6.8

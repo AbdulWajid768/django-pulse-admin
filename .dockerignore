@@ -1,0 +1,15 @@
+.git
+.venv
+.tox
+.idea
+.claude
+**/__pycache__
+**/*.pyc
+build
+dist
+htmlcov
+tests
+docs
+tests/js/node_modules
+example/db.sqlite3
+example/staticfiles
