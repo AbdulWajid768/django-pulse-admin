@@ -587,9 +587,28 @@ extend Pulse's template and override only the blocks you need:
   superusers. Drag-and-drop ordering checks change permission on every row.
 - **Database cost**: each series is a single `GROUP BY` on a truncated date, so
   cost grows with the number of buckets, not rows. Results, sidebar badges and
-  health checks are cached for `CACHE_TIMEOUT` seconds. Automatic KPI selection
-  counts at most 25 models (skipping proxies of models that are listed too);
-  set `KPI_MODELS` on very large databases.
+  health checks are cached for `CACHE_TIMEOUT` seconds. The dashboard counts
+  every row in up to 25 models (skipping proxies of models that are listed
+  too): to pick the KPI tiles, and for the "Records by model" widget. It does
+  this even for admins with `show_full_result_count = False`. On tables large
+  enough for `COUNT(*)` to be slow, name the KPI models and leave that widget
+  out:
+
+  ```python
+  PULSE_ADMIN = {
+      "KPI_MODELS": ["shop.order", "shop.customer"],
+      "DASHBOARD_WIDGETS": [  # the defaults, without ModelSizesWidget
+          "pulse_admin.dashboard.KPIWidget",
+          "pulse_admin.dashboard.TrendWidget",
+          "pulse_admin.dashboard.ActivityWidget",
+          "pulse_admin.dashboard.RecentActionsWidget",
+          "pulse_admin.dashboard.TeamWidget",
+          "pulse_admin.dashboard.AppsWidget",
+      ],
+  }
+  ```
+
+  The KPI tiles still count the models they show.
 - **CSV export** streams rows, prefixes cells that start with `= + - @` (unless
   they are numbers) to defuse formula injection, and requires view permission.
   It is a site-wide action, so it also appears on admins with no other
