@@ -21,7 +21,9 @@ First release on PyPI (0.1.0 was never published there).
   page, also take django-csp's `request.csp_nonce`, but only when the page
   already generated it or django-csp's settings say where it goes: reading it
   under django-csp 3's defaults would add it to `default-src` and switch off
-  the project's `'unsafe-inline'` there.
+  the project's `'unsafe-inline'` there. Django's own nonce is now used even
+  when nothing else on the page read it first: on Django 6.0 a nonce-based
+  `SECURE_CSP` blocked Pulse's scripts.
 - The history page showed users who are not superusers every entry on the
   models they may view, including the names and change messages of rows that
   `ModelAdmin.get_queryset()` hides from them. They now see their own entries
