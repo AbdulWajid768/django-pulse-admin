@@ -534,6 +534,48 @@ body.pulse:has(#toggle-nav-sidebar) #header {
   color: var(--pa-text);
 }
 
+/* A project's own {% block branding %}: a plain #site-name, often an h1 with a
+   link, a logo or a <small> version. Match the Pulse brand instead of Django's
+   large, light, accent-coloured heading. */
+.pulse #site-name:not(.pa-brand) {
+  display: flex;
+  align-items: center;
+  gap: var(--pa-2);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--pa-text-base);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--pa-text);
+}
+
+/* A long name ends in an ellipsis instead of running under the toolbar. */
+.pulse #site-name:not(.pa-brand) a:link,
+.pulse #site-name:not(.pa-brand) a:visited {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pa-text);
+}
+
+.pulse #site-name:not(.pa-brand) img {
+  flex: none;
+  max-height: 28px;
+  width: auto;
+  vertical-align: middle;
+}
+
+.pulse #site-name:not(.pa-brand) small {
+  flex: none;
+  font-size: var(--pa-text-xs);
+  font-weight: 500;
+  color: var(--pa-muted);
+}
+
 .pulse .pa-brand-name {
   overflow: hidden;
   white-space: nowrap;
@@ -5592,6 +5634,21 @@ body.pulse.login #site-name.pa-brand {
   font-size: 1.25rem;
   font-weight: 650;
   letter-spacing: -0.015em;
+}
+
+/* A project's own branding block, sized like the Pulse brand on the card. */
+body.pulse.login #site-name:not(.pa-brand) {
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 1.25rem;
+  font-weight: 650;
+  white-space: normal;
+  text-align: center;
+}
+
+body.pulse.login #site-name:not(.pa-brand) a:link,
+body.pulse.login #site-name:not(.pa-brand) a:visited {
+  overflow-wrap: anywhere;
 }
 
 body.pulse.login #site-name .pa-brand-link:link,
