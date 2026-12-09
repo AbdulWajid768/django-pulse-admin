@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 
+from django.contrib.admin.utils import quote
 from django.core.exceptions import FieldError, ValidationError
 from django.urls import NoReverseMatch, reverse
 from django.utils.http import urlencode
@@ -79,7 +80,7 @@ def global_search(site, request, query: str) -> dict:
         remaining -= len(objects)
         items = []
         for obj in objects:
-            items.append({"title": str(obj), "url": _url(site, opts, "change", obj.pk)})
+            items.append({"title": str(obj), "url": _url(site, opts, "change", quote(obj.pk))})
         result["groups"].append(
             {
                 "title": name,

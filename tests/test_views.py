@@ -303,6 +303,26 @@ def test_search(admin_client, data):
 
 
 @pytest.mark.django_db
+def test_search_quotes_primary_keys_in_change_links(admin_client, monkeypatch):
+    """A string primary key with "/" or "_" must be quote()d as the admin does,
+    or the link opens the wrong object or a 404."""
+    from tests.testapp.admin import TagAdmin
+    from tests.testapp.models import Tag
+
+    class Found(list):
+        ordered = True
+
+    monkeypatch.setattr(
+        TagAdmin,
+        "get_search_results",
+        lambda self, request, queryset, term: (Found([Tag(pk="a/b_c", name="tagged")]), False),
+    )
+    groups = admin_client.get("/admin/pulse-admin/search/", {"q": "tagged"}).json()["groups"]
+    tags = next(g for g in groups if g["title"] == "Tags")
+    assert tags["items"] == [{"title": "tagged", "url": "/admin/testapp/tag/a_2Fb_5Fc/change/"}]
+
+
+@pytest.mark.django_db
 def test_search_short_query(admin_client):
     assert admin_client.get("/admin/pulse-admin/search/", {"q": "a"}).json() == {
         "query": "a",
