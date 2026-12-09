@@ -35,7 +35,13 @@ class ReadOnlyDemoMiddleware:
         except Resolver404:
             return False
         if name.endswith("_changelist"):
-            return request.POST.get("action") in READ_ONLY_ACTIONS
+            # The admin runs the action at the posted "index" and saves list_editable
+            # rows when "_save" is sent, so every action field must be a
+            # read-only one and nothing may be saved.
+            actions = request.POST.getlist("action")
+            return (
+                bool(actions) and set(actions) <= READ_ONLY_ACTIONS and "_save" not in request.POST
+            )
         return name in ALLOWED_VIEWS
 
     def wants_json(self, request):
