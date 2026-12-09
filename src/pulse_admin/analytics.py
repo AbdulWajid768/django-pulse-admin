@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import logging
 from dataclasses import dataclass, field
 
 from django.contrib.admin.utils import flatten_fieldsets
@@ -20,6 +21,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from . import conf
+
+logger = logging.getLogger("pulse_admin")
 
 DAY = "day"
 WEEK = "week"
@@ -288,8 +291,7 @@ def admin_breakdown_fields(model_admin, request, limit: int | None = None) -> li
     """``breakdown_fields`` limited to fields the ``ModelAdmin`` shows this
     user (its form, ``list_display`` or ``list_filter``), so the insights page
     and charts never group by a field the admin keeps out of sight."""
-    # The change form's fields: its fieldsets when it has them, as rendered.
-    shown = set(flatten_fieldsets(model_admin.get_fieldsets(request)))
+    shown = _form_fields(model_admin, request)
     shown.update(name for name in model_admin.get_list_display(request) if isinstance(name, str))
     for item in model_admin.get_list_filter(request):
         if isinstance(item, (list, tuple)):
@@ -299,6 +301,29 @@ def admin_breakdown_fields(model_admin, request, limit: int | None = None) -> li
     fields = [f for f in breakdown_fields(model_admin.model, limit=10_000) if f.name in shown]
     limit = conf.get("MAX_BREAKDOWNS") if limit is None else limit
     return fields[:limit]
+
+
+_unreadable_fieldsets: set[type] = set()
+
+
+def _form_fields(model_admin, request) -> set[str]:
+    """The change form's fields: its fieldsets when it has them, as rendered.
+
+    Asked without an object, as Django does only for the add form. Admins that
+    assume one (``obj.owner`` in ``get_fieldsets``) raise; their form then
+    adds nothing, so only the list's columns and filters count."""
+    try:
+        return set(flatten_fieldsets(model_admin.get_fieldsets(request)))
+    except Exception:
+        if type(model_admin) not in _unreadable_fieldsets:
+            _unreadable_fieldsets.add(type(model_admin))
+            logger.warning(
+                "Pulse Admin could not read %s.get_fieldsets(request) without an "
+                "object; insights and charts use only its list_display and list_filter.",
+                type(model_admin).__name__,
+                exc_info=True,
+            )
+        return set()
 
 
 def breakdown(queryset, model_field, limit: int | None = None) -> dict:

@@ -298,3 +298,27 @@ def test_breakdowns_follow_the_fieldsets(admin_client, data, monkeypatch):
     monkeypatch.setattr(CustomerAdmin, "list_filter", [])
     insights = admin_client.get("/admin/pulse-admin/insights/testapp/customer/").context
     assert [b["field"] for b in insights["breakdowns"]] == ["is_active"]
+
+
+def test_breakdowns_survive_fieldsets_that_need_an_object(admin_client, data, monkeypatch, caplog):
+    """Some admins read obj in get_fieldsets(); Pulse asks without one."""
+    from pulse_admin import analytics
+
+    monkeypatch.setattr(analytics, "_unreadable_fieldsets", set())
+
+    def get_fieldsets(self, request, obj=None):
+        return [(None, {"fields": ["name", obj.tier]})]  # AttributeError when obj is None
+
+    monkeypatch.setattr(CustomerAdmin, "get_fieldsets", get_fieldsets)
+    monkeypatch.setattr(CustomerAdmin, "list_display", ["name"])
+    monkeypatch.setattr(CustomerAdmin, "list_filter", ["is_active"])
+    with caplog.at_level("WARNING", logger="pulse_admin"):
+        insights = admin_client.get("/admin/pulse-admin/insights/testapp/customer/")
+        assert insights.status_code == 200
+        assert [b["field"] for b in insights.context["breakdowns"]] == ["is_active"]
+        assert admin_client.get("/admin/testapp/customer/").status_code == 200
+        chart = admin_client.get("/admin/testapp/customer/pulse-chart/?by=is_active")
+        assert chart.status_code == 200 and chart.context["by"] == "is_active"
+    # Logged once per admin, not on every page.
+    warnings = [r for r in caplog.records if "get_fieldsets" in r.getMessage()]
+    assert len(warnings) == 1 and "CustomerAdmin" in warnings[0].getMessage()
