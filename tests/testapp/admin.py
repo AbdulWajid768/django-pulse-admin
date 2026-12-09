@@ -4,7 +4,7 @@ from django.contrib.auth.models import Group, User
 
 from pulse_admin.options import PulseModelAdmin, PulseModelAdminMixin
 
-from .models import Customer, Event, Order, Step, Tag
+from .models import Customer, Event, Order, Step, Tag, Voucher
 
 
 @admin.register(Customer)
@@ -76,3 +76,10 @@ admin.site.register(Group, GroupAdmin)
 plain_site = admin.AdminSite(name="plain")
 plain_site.register(Customer, CustomerAdmin)
 plain_site.register(Tag)
+
+
+@admin.register(Voucher)
+class VoucherAdmin(admin.ModelAdmin):
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        return qs if request.user.is_superuser else qs.filter(owner=request.user)

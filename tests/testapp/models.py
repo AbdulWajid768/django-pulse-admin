@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 
 
@@ -60,3 +62,14 @@ class Step(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class Voucher(models.Model):
+    """A UUID primary key, with rows each staff user sees only if they own them."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.CharField(max_length=20)
+    owner = models.ForeignKey("auth.User", null=True, blank=True, on_delete=models.SET_NULL)
+
+    def __str__(self):
+        return self.code

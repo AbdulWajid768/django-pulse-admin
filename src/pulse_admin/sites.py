@@ -9,6 +9,10 @@ from django.contrib import admin
 from django.contrib.admin.options import IS_POPUP_VAR
 from django.contrib.admin.utils import quote
 from django.core.paginator import Paginator
+from django.db import connections
+from django.db.models import CharField, F, Q, TextField, UUIDField, Value
+from django.db.models.functions import Cast, Replace
+from django.db.models.lookups import In
 from django.http import Http404, JsonResponse
 from django.template.response import TemplateResponse
 from django.urls import NoReverseMatch, path, reverse
@@ -179,7 +183,7 @@ class PulseAdminSite(admin.AdminSite):
             per_bucket = None
 
         breakdowns = []
-        for model_field in analytics.breakdown_fields(model):
+        for model_field in analytics.admin_breakdown_fields(model_admin, request):
             data = analytics.breakdown(queryset, model_field)
             data["bars"] = charts.bar_list(data["items"], slot=len(breakdowns) % 3 + 1)
             breakdowns.append(data)
@@ -206,6 +210,28 @@ class PulseAdminSite(admin.AdminSite):
         }
         request.current_app = self.name
         return TemplateResponse(request, self.insights_template, context)
+
+    def _visible_history(self, request, types, using) -> Q:
+        """Entries a user who is not a superuser may read: their own, and
+        others' on objects that ``get_queryset()`` still shows them, as on
+        Django's per-object history. Others' deletions are left out, since
+        the object can no longer be checked."""
+        visible = Q(user=request.user)
+        for model, content_type in types.items():
+            rows = self._registry[model].get_queryset(request)
+            if rows.db != using:
+                continue  # another database: a subquery can't reach it
+            # Compare as text: LogEntry.object_id holds str(pk). A UUID kept
+            # as 32 hex digits (no native type) is compared without dashes.
+            # The subquery doesn't refer to the log row, so the database runs
+            # it once rather than once per entry.
+            object_id = F("object_id")
+            pk = model._meta.pk
+            if isinstance(pk, UUIDField) and not connections[using].features.has_native_uuid_field:
+                object_id = Replace(object_id, Value("-"), Value(""), output_field=TextField())
+            pks = rows.annotate(_pulse_pk=Cast("pk", CharField())).values("_pulse_pk")
+            visible |= Q(content_type_id=content_type.pk) & Q(In(object_id, pks))
+        return visible
 
     def history_view(self, request):
         """Every admin change, newest first, on the models the user may view.
@@ -236,6 +262,8 @@ class PulseAdminSite(admin.AdminSite):
         queryset = LogEntry.objects.filter(content_type_id__in=list(by_type)).select_related(
             "user", "content_type"
         )
+        if not request.user.is_superuser:
+            queryset = queryset.filter(self._visible_history(request, types, queryset.db))
         actions = {"added": ADDITION, "changed": CHANGE, "deleted": DELETION}
         chosen = {
             "model": request.GET.get("model", ""),

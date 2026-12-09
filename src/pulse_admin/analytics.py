@@ -10,6 +10,7 @@ import datetime as dt
 import hashlib
 from dataclasses import dataclass, field
 
+from django.contrib.admin.utils import flatten_fieldsets
 from django.core.cache import caches
 from django.core.exceptions import EmptyResultSet
 from django.db import models
@@ -281,6 +282,23 @@ def breakdown_fields(model, limit: int | None = None) -> list:
         ):
             found.append(model_field)
     return found[:limit]
+
+
+def admin_breakdown_fields(model_admin, request, limit: int | None = None) -> list:
+    """``breakdown_fields`` limited to fields the ``ModelAdmin`` shows this
+    user (its form, ``list_display`` or ``list_filter``), so the insights page
+    and charts never group by a field the admin keeps out of sight."""
+    # The change form's fields: its fieldsets when it has them, as rendered.
+    shown = set(flatten_fieldsets(model_admin.get_fieldsets(request)))
+    shown.update(name for name in model_admin.get_list_display(request) if isinstance(name, str))
+    for item in model_admin.get_list_filter(request):
+        if isinstance(item, (list, tuple)):
+            item = item[0]
+        if isinstance(item, str):
+            shown.add(item)
+    fields = [f for f in breakdown_fields(model_admin.model, limit=10_000) if f.name in shown]
+    limit = conf.get("MAX_BREAKDOWNS") if limit is None else limit
+    return fields[:limit]
 
 
 def breakdown(queryset, model_field, limit: int | None = None) -> dict:

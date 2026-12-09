@@ -3,12 +3,14 @@
 import datetime as dt
 
 import pytest
+from django.contrib.admin import BooleanFieldListFilter, SimpleListFilter
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
+from django.contrib.auth.models import Permission, User
 from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 
-from tests.testapp.admin import CustomerAdmin, OrderAdmin
-from tests.testapp.models import Customer, Order, Tag
+from tests.testapp.admin import CustomerAdmin, EventAdmin, OrderAdmin
+from tests.testapp.models import Customer, Event, Order, Tag, Voucher
 
 CHART = "/admin/testapp/order/pulse-chart/"
 
@@ -177,6 +179,59 @@ def test_history_shows_only_models_the_user_may_view(client, staff, history):
     assert [m["value"] for m in context["models"]] == ["testapp.customer"]
 
 
+@pytest.fixture
+def owned(db, superuser):
+    """A staff user who may view events and vouchers, but only their own
+    rows (EventAdmin and VoucherAdmin filter get_queryset by owner)."""
+    clerk = User.objects.create_user("clerk", "clerk@example.com", "pw", is_staff=True)
+    for codename in ("view_event", "view_voucher"):
+        clerk.user_permissions.add(Permission.objects.get(codename=codename))
+    now = timezone.now()
+    theirs = Event.objects.create(title="Clerk's event", timestamp=now, owner=clerk)
+    hidden = Event.objects.create(title="Board meeting", timestamp=now, owner=superuser)
+    gone = Event.objects.create(title="Gone event", timestamp=now, owner=clerk)
+    handed_over = Event.objects.create(title="Handed over", timestamp=now, owner=superuser)
+    voucher = Voucher.objects.create(code="CLERK10", owner=clerk)
+    secret = Voucher.objects.create(code="VIP-ONLY", owner=superuser)
+    LogEntry.objects.all().delete()
+    log(superuser, theirs, CHANGE)  # someone else, on a row the clerk sees
+    log(clerk, theirs, CHANGE)
+    log(superuser, hidden, CHANGE, '[{"changed": {"fields": ["Salary"]}}]')
+    log(superuser, gone, DELETION)
+    gone.delete()
+    log(clerk, handed_over, ADDITION)  # their own entry, on a row now hidden
+    log(superuser, voucher, CHANGE)
+    log(superuser, secret, CHANGE)
+    return clerk
+
+
+def test_history_hides_rows_get_queryset_hides(client, owned):
+    client.force_login(owned)
+    response = client.get(HISTORY)
+    reprs = {item["entry"].object_repr for item in response.context["entries"]}
+    assert reprs == {"Clerk's event", "Handed over", "CLERK10"}
+    assert len(response.context["entries"]) == 4
+    page = response.content.decode()
+    assert "Board meeting" not in page and "VIP-ONLY" not in page and "Salary" not in page
+    # Others' deletions are left out: the object can't be checked any more.
+    assert "Gone event" not in page
+    assert {u["label"] for u in response.context["users"]} == {"Ada Lovelace", "clerk"}
+
+
+def test_history_shows_superusers_everything(admin_client, owned):
+    assert len(admin_client.get(HISTORY).context["entries"]) == 7
+
+
+def test_history_on_another_database_keeps_own_entries(client, owned, monkeypatch):
+    original = EventAdmin.get_queryset
+    monkeypatch.setattr(
+        EventAdmin, "get_queryset", lambda self, request: original(self, request).using("other")
+    )
+    client.force_login(owned)
+    reprs = [item["entry"].object_repr for item in client.get(HISTORY).context["entries"]]
+    assert sorted(reprs) == ["CLERK10", "Clerk's event", "Handed over"]
+
+
 def test_history_pages(admin_client, superuser, db, monkeypatch):
     from pulse_admin.sites import PulseAdminSite
 
@@ -209,3 +264,37 @@ def _no_reverse(*args, **kwargs):
 
 def test_dashboard_links_to_history(admin_client, data):
     assert f'href="{HISTORY}"' in admin_client.get("/admin/").content.decode()
+
+
+# Fields the admin hides ------------------------------------------------------
+
+
+class _Anything(SimpleListFilter):
+    title = parameter_name = "anything"
+
+    def lookups(self, request, model_admin):
+        return []
+
+    def queryset(self, request, queryset):
+        return queryset
+
+
+def test_breakdowns_skip_fields_the_admin_hides(admin_client, data, monkeypatch):
+    monkeypatch.setattr(CustomerAdmin, "exclude", ["tier", "is_active"])
+    monkeypatch.setattr(CustomerAdmin, "list_display", ["name"])
+    monkeypatch.setattr(
+        CustomerAdmin, "list_filter", [("is_active", BooleanFieldListFilter), _Anything]
+    )
+    insights = admin_client.get("/admin/pulse-admin/insights/testapp/customer/").context
+    # is_active is still a list filter, so it may be charted; tier is hidden.
+    assert [b["field"] for b in insights["breakdowns"]] == ["is_active"]
+    chart = admin_client.get("/admin/testapp/customer/pulse-chart/?by=tier").context
+    assert chart["by"] == "" and [c["value"] for c in chart["choices"]] == ["", "is_active"]
+
+
+def test_breakdowns_follow_the_fieldsets(admin_client, data, monkeypatch):
+    monkeypatch.setattr(CustomerAdmin, "fieldsets", [(None, {"fields": ["name", "is_active"]})])
+    monkeypatch.setattr(CustomerAdmin, "list_display", ["name"])
+    monkeypatch.setattr(CustomerAdmin, "list_filter", [])
+    insights = admin_client.get("/admin/pulse-admin/insights/testapp/customer/").context
+    assert [b["field"] for b in insights["breakdowns"]] == ["is_active"]

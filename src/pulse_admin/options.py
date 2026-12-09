@@ -136,7 +136,7 @@ class PulseModelAdminMixin:
         """Model fields the chart may group by. Only the model's own fields,
         so a query string can never reach into related models."""
         if self.pulse_chart_fields is None:
-            return analytics.breakdown_fields(self.model, limit=100)
+            return analytics.admin_breakdown_fields(self, request, limit=100)
         found = []
         for name in self.pulse_chart_fields:
             try:
