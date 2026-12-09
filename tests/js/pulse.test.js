@@ -1668,3 +1668,35 @@ test("the dashboard layout copes without storage, data or a button", async () =>
   plain.document.querySelector("[data-pulse-customize]").click();
   assert.equal(plain.document.querySelector("[data-pulse-customize]").textContent, "Fini");
 });
+
+test("appearance.js applies BRAND_COLOR from the meta tag a strict CSP leaves", async () => {
+  const META = `<meta name="pulse-brand-color" content="#0a7" data-on="#111113">`;
+  // The panel is on: the site's colour until the user picks one, and again after.
+  const window = await setup(META + APPEARANCE_PANEL, { script: APPEARANCE });
+  const root = window.document.documentElement;
+  assert.equal(root.style.getPropertyValue("--pa-brand-user"), "#0a7");
+  assert.equal(root.style.getPropertyValue("--pa-on-brand-user"), "#111113");
+  choose(window, window.document.querySelector('[name=accent][value="#0066d6"]'));
+  assert.equal(root.style.getPropertyValue("--pa-brand-user"), "#0066d6");
+  choose(window, window.document.querySelector('[name=accent][value=""]'));
+  assert.equal(root.style.getPropertyValue("--pa-brand-user"), "#0a7");
+
+  // The panel is off: a choice saved earlier no longer applies.
+  const siteOnly = await setup(META.replace(' data-on="#111113"', ""), {
+    script: APPEARANCE,
+    storage: { "pulse.appearance": JSON.stringify({ accent: "#0066d6", radius: "sharp" }) },
+    before: (w) => {
+      const tag = w.document.createElement("script");
+      tag.setAttribute("data-pulse-site-only", "");
+      Object.defineProperty(w.document, "currentScript", { value: tag, configurable: true });
+    },
+  });
+  const siteRoot = siteOnly.document.documentElement;
+  assert.equal(siteRoot.style.getPropertyValue("--pa-brand-user"), "#0a7");
+  assert.equal(siteRoot.style.getPropertyValue("--pa-on-brand-user"), "#fff");
+  assert.equal(siteRoot.getAttribute("data-pa-radius"), null);
+
+  // A malformed value is ignored.
+  const bad = await setup(`<meta name="pulse-brand-color" content="red">`, { script: APPEARANCE });
+  assert.equal(bad.document.documentElement.style.getPropertyValue("--pa-brand-user"), "");
+});

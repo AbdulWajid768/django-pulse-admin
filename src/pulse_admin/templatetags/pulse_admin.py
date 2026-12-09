@@ -15,7 +15,7 @@ from django.utils.safestring import mark_safe
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
-from .. import __version__, charts, conf, icons, navigation
+from .. import __version__, charts, conf, csp, icons, navigation
 
 register = template.Library()
 
@@ -90,12 +90,19 @@ def pulse_config(context) -> dict:
     brand = conf.brand_color()
     logo = conf.get("LOGO")
     favicon = conf.get("FAVICON")
+    nonce = csp.nonce(context)
+    # Under a policy that would block an inline <style>, appearance.js
+    # applies the brand colour instead (through the CSSOM, which CSP allows).
+    brand_style = bool(brand) and csp.allows_inline("style", nonce)
     config = {
         "version": __version__,
         "asset_version": asset_version(),
+        "nonce": nonce,
         "theme": conf.theme(),
         "brand_color": brand,
         "brand_on": conf.on_color(brand) if brand else None,
+        "brand_style": brand_style,
+        "brand_script": bool(brand) and not brand_style,
         "logo": None if logo in (None, "monogram") else _asset_url(logo),
         "logo_dark": _asset_url(conf.get("LOGO_DARK")) if logo != "monogram" else None,
         "logo_monogram": logo == "monogram",
@@ -107,7 +114,12 @@ def pulse_config(context) -> dict:
         "search_url": search_url,
         "search_min_length": conf.get("SEARCH_MIN_LENGTH"),
         "modals": bool(conf.get("RELATED_MODALS")) and _frames_allowed(context),
-        "prefetch_root": reverse(f"{namespace}:index") if conf.get("PREFETCH") else None,
+        # The prefetch rules are an inline script: left out where it'd be refused.
+        "prefetch_root": (
+            reverse(f"{namespace}:index")
+            if conf.get("PREFETCH") and csp.allows_inline("script", nonce)
+            else None
+        ),
         "radius": conf.radius(),
         "text_size": conf.text_size(),
         "appearance": bool(conf.get("APPEARANCE_PANEL")),
@@ -120,6 +132,12 @@ def pulse_config(context) -> dict:
     if request is not None:
         request._pulse_config = config
     return config
+
+
+@register.simple_tag(takes_context=True)
+def pulse_nonce(context) -> str:
+    """The page's CSP nonce, for pages that don't load ``pulse_config``."""
+    return csp.nonce(context)
 
 
 @register.simple_tag(takes_context=True)

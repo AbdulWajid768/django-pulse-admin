@@ -8,10 +8,10 @@
   {% if pulse.favicon %}<link rel="icon" href="{{ pulse.favicon }}">{% endif %}
   <link rel="stylesheet" href="{% static 'pulse_admin/css/pulse.min.css' %}?v={{ pulse.asset_version }}">
   {% if pulse.integrations %}<link rel="stylesheet" href="{% static 'pulse_admin/css/pulse-integrations.min.css' %}?v={{ pulse.asset_version }}">{% endif %}
-  {% if pulse.brand_color %}<style{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}>html:root{--pa-brand-user:{{ pulse.brand_color }};--pa-on-brand-user:{{ pulse.brand_on }}}</style>{% endif %}
-  {% if pulse.appearance %}{# Not deferred: applies the user's saved appearance before the first paint. #}<script src="{% static 'pulse_admin/js/appearance.js' %}?v={{ pulse.asset_version }}"{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}></script>{% endif %}
-  <script src="{% static 'pulse_admin/js/pulse.js' %}?v={{ pulse.asset_version }}" defer{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}></script>
-  {% if cl and not is_popup %}<script src="{% static 'pulse_admin/js/views.js' %}?v={{ pulse.asset_version }}" defer{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}></script>{% endif %}
+  {% if pulse.brand_style %}<style{% if pulse.nonce %} nonce="{{ pulse.nonce }}"{% endif %}>html:root{--pa-brand-user:{{ pulse.brand_color }};--pa-on-brand-user:{{ pulse.brand_on }}}</style>{% elif pulse.brand_script %}<meta name="pulse-brand-color" content="{{ pulse.brand_color }}" data-on="{{ pulse.brand_on }}">{% endif %}
+  {% if pulse.appearance or pulse.brand_script %}{# Not deferred: applies the user's saved appearance (and the brand colour, under a strict CSP) before the first paint. #}<script src="{% static 'pulse_admin/js/appearance.js' %}?v={{ pulse.asset_version }}"{% if not pulse.appearance %} data-pulse-site-only{% endif %}{% if pulse.nonce %} nonce="{{ pulse.nonce }}"{% endif %}></script>{% endif %}
+  <script src="{% static 'pulse_admin/js/pulse.js' %}?v={{ pulse.asset_version }}" defer{% if pulse.nonce %} nonce="{{ pulse.nonce }}"{% endif %}></script>
+  {% if cl and not is_popup %}<script src="{% static 'pulse_admin/js/views.js' %}?v={{ pulse.asset_version }}" defer{% if pulse.nonce %} nonce="{{ pulse.nonce }}"{% endif %}></script>{% endif %}
   {% block pulse_extrastyle %}{% endblock %}
 {% endblock %}
 

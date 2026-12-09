@@ -1,13 +1,13 @@
-{% load i18n static %}<!DOCTYPE html>
+{% load i18n static pulse_admin %}{% pulse_nonce as nonce %}<!DOCTYPE html>
 <html>
   <head><title>{% translate 'Popup closing…' %}</title></head>
   <body>
     {# Lets a popup shown in Pulse's in-page dialog reach the page that opened it. #}
-    <script src="{% static 'pulse_admin/js/frame.js' %}"{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}></script>
+    <script src="{% static 'pulse_admin/js/frame.js' %}"{% if nonce %} nonce="{{ nonce }}"{% endif %}></script>
     <script id="django-admin-popup-response-constants"
             src="{% static "admin/js/popup_response.js" %}"
-            data-popup-response="{{ popup_response_data }}"{% if csp_nonce %}
-            nonce="{{ csp_nonce }}"{% endif %}>
+            data-popup-response="{{ popup_response_data }}"{% if nonce %}
+            nonce="{{ nonce }}"{% endif %}>
     </script>
   </body>
 </html>

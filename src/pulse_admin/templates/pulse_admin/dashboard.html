@@ -29,7 +29,7 @@
 {% pulse_config as pulse %}{% if pulse.customize and pulse_widgets|length > 1 %}
 <div id="pulse-dashboard-i18n" hidden data-user="{{ user.pk }}" data-done="{% translate 'Done' %}" data-customize="{% translate 'Customize' %}" data-hide="{% translate 'Hide' %}" data-show="{% translate 'Show' %}" data-earlier="{% translate 'Move earlier' %}" data-later="{% translate 'Move later' %}" data-hidden="{% translate 'Hidden widgets' %}" data-reset="{% translate 'Reset layout' %}"></div>
 {# Not deferred: puts each user's layout in place before the dashboard is painted. #}
-<script src="{% static 'pulse_admin/js/dashboard.js' %}?v={{ pulse.asset_version }}"{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %}></script>
+<script src="{% static 'pulse_admin/js/dashboard.js' %}?v={{ pulse.asset_version }}"{% if pulse.nonce %} nonce="{{ pulse.nonce }}"{% endif %}></script>
 {% endif %}
 {% endblock %}
 

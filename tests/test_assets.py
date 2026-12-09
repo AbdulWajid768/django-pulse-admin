@@ -23,3 +23,16 @@ def test_minifier_keeps_strings_and_drops_comments():
 def test_asset_version_is_a_stable_content_hash():
     first = tags.asset_version()
     assert len(first) == 10 and first == tags.asset_version()
+
+
+def test_stylesheets_load_icons_from_files_not_data_uris():
+    """A strict CSP (img-src 'self') blocks data: URIs, so icons are SVG files
+    under static/pulse_admin/img that ManifestStaticFilesStorage can hash."""
+    import re
+
+    css_dir = ROOT / "src" / "pulse_admin" / "static" / "pulse_admin" / "css"
+    for sheet in css_dir.glob("*.css"):
+        text = sheet.read_text()
+        for target in re.findall(r'url\(\s*"?([^")]+)"?\s*\)', text):
+            assert not target.startswith("data:"), (sheet.name, target[:40])
+            assert (css_dir / target).resolve().is_file(), (sheet.name, target)

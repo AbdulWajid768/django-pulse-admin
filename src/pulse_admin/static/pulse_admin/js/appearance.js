@@ -11,6 +11,12 @@
   const RADII = ["sharp", "default", "round"];
   const SIZES = ["default", "large"];
   const root = document.documentElement;
+  // Read while the script runs: currentScript is null inside later callbacks.
+  const script = document.currentScript;
+  // Set when the Appearance panel is off: apply only the site's own colour.
+  const siteOnly = Boolean(script && script.hasAttribute("data-pulse-site-only"));
+  // BRAND_COLOR, when a Content-Security-Policy would refuse the inline <style>.
+  const brand = document.querySelector('meta[name="pulse-brand-color"]');
 
   function read() {
     try {
@@ -83,6 +89,9 @@
       const dark = readable(accent, "#1c1c21", "#ffffff");
       root.style.setProperty("--pa-brand-user", pair(light, dark));
       root.style.setProperty("--pa-on-brand-user", pair(onColor(light), onColor(dark)));
+    } else if (brand && /^#(?:[0-9a-f]{3}){1,2}$/i.test(brand.content)) {
+      root.style.setProperty("--pa-brand-user", brand.content);
+      root.style.setProperty("--pa-on-brand-user", brand.dataset.on || "#fff");
     } else {
       root.style.removeProperty("--pa-brand-user");
       root.style.removeProperty("--pa-on-brand-user");
@@ -93,7 +102,7 @@
     else root.removeAttribute("data-pa-text");
   }
 
-  apply(read());
+  apply(siteOnly ? {} : read());
 
   function init() {
     const dialog = document.getElementById("pulse-appearance");
