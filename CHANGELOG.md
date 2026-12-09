@@ -6,9 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.2.0] – 2026-12-08
+## [0.2.0] – 2026-12-09
 
 First release on PyPI (0.1.0 was never published there).
+
+### Security
+- The history page showed users who are not superusers every entry on the
+  models they may view, including the names and change messages of rows that
+  `ModelAdmin.get_queryset()` hides from them. They now see their own entries
+  and others' entries on rows they can still see; others' deletions are left
+  out.
+- The insights page and the "Chart" button grouped rows by any choice, boolean
+  or foreign key field, even one the `ModelAdmin` leaves out of its form, list
+  and filters. Without `pulse_chart_fields` they now offer only fields the
+  admin shows.
+- The example project's read-only demo could be bypassed: a change list POST
+  that named "Export selected to CSV" in one action field ran the action in
+  another (for example "Delete selected"), and `_save` saved editable rows.
+- Both GitHub workflows run with a read-only token by default.
 
 ### Added
 - macOS-style glass theme: translucent header and save bar, sidebar in the

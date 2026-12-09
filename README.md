@@ -170,7 +170,7 @@ Override `get_pulse_kpis(request, cl)` to add your own tiles.
 | `pulse_per_page_choices` | `(25, 50, 100, 200)` | A "Rows" menu in the paginator (plus `list_per_page`); the choice is kept in a cookie per model. `None` hides it. |
 | `pulse_sortable` | `None` | A number field holding each row's position. Rows can then be dragged (or moved with the arrow keys) into order while the list is sorted by that field. Saving checks change permission on every row and logs each change. On an inline, the field is renumbered in page order on submit. |
 | `pulse_chart` | `True` | The "Chart" button. |
-| `pulse_chart_fields` | choice, boolean and foreign key fields | Fields the chart may group by. Only the model's own fields are accepted. |
+| `pulse_chart_fields` | choice, boolean and foreign key fields the admin shows | Fields the chart may group by. Only the model's own fields are accepted. By default only fields in the admin's form, `list_display` or `list_filter` are offered, here and on the insights page. |
 
 **Chart.** The "Chart" button opens a chart of the rows the list currently
 shows, with the same filters and search: new rows over time (with the
@@ -381,7 +381,10 @@ A widget that raises an exception is logged and shown as an error card. With
 
 `/admin/pulse-admin/history/` lists every admin addition, change and deletion,
 newest first and grouped by day, filterable by model, action and user. Each user
-sees only the models they may view. The Recent actions widget links to it.
+sees only the models they may view. Users who are not superusers see their own
+entries, plus others' entries on rows that `ModelAdmin.get_queryset()` shows
+them, as on Django's per-object history; others' deletions are left out. The
+Recent actions widget links to it.
 
 ## Email digest
 
