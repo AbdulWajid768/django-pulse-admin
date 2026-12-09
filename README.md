@@ -588,18 +588,30 @@ extend Pulse's template and override only the blocks you need:
 - **Database cost**: each series is a single `GROUP BY` on a truncated date, so
   cost grows with the number of buckets, not rows. Results, sidebar badges and
   health checks are cached for `CACHE_TIMEOUT` seconds. Automatic KPI selection
-  counts at most 25 models; set `KPI_MODELS` on very large databases.
+  counts at most 25 models (skipping proxies of models that are listed too);
+  set `KPI_MODELS` on very large databases.
 - **CSV export** streams rows, prefixes cells that start with `= + - @` (unless
   they are numbers) to defuse formula injection, and requires view permission.
-- **Content-Security-Policy**: no inline event handlers or style attributes.
-  The optional brand-colour `<style>` tag and every Pulse script carry
-  Django 6's `csp_nonce` when the CSP context processor is enabled.
+  It is a site-wide action, so it also appears on admins with no other
+  actions. Turn it off everywhere with `enable_csv_export = False` on your
+  `PulseAdminSite` subclass, or for one admin with `actions = None` (or
+  `site.disable_action("export_as_csv")` and re-adding it where you want it).
+- **Content-Security-Policy**: no inline event handlers, style attributes or
+  `data:` URIs. Every Pulse script and the optional brand-colour `<style>` tag
+  carry the page's nonce (Django 6's `csp_nonce`, or django-csp's
+  `request.csp_nonce` when its settings place the nonce). Under a policy without a nonce or `'unsafe-inline'`
+  (enforced or report-only), Pulse leaves out the inline speculation rules and
+  applies `BRAND_COLOR` from `appearance.js` instead of a `<style>` tag, so the
+  browser logs no violations. Widget icons (select chevrons, date and time
+  shortcuts) are CSS masks of small SVG files under `static/pulse_admin/img/`;
+  if `STATIC_URL` is on another origin, serve them with an
+  `Access-Control-Allow-Origin` header, as browsers fetch mask images with CORS.
 - **Page weight** (gzipped): every page loads `pulse.min.css` (about 18 KB),
   `pulse.js` (about 14 KB, deferred) and `appearance.js` (about 2 KB, not
   deferred, so a user's saved appearance applies before the first paint).
   Change lists add `views.js` (2 KB) and the dashboard `dashboard.js` (2 KB);
   the add-on stylesheet (1 KB) loads only when an add-on is installed. No fonts
-  or images are downloaded. Every URL carries a hash of the files' contents, so
+  are downloaded; the only images are a few tiny SVG widget icons. Every URL carries a hash of the files' contents, so
   browsers cache them until they change. Only the header, menus and save bar
   use `backdrop-filter`; cards are tinted, so scrolling stays smooth on long
   change lists.

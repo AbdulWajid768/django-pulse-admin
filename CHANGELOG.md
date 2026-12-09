@@ -6,6 +6,35 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+- Pages under a strict Content-Security-Policy without a nonce (for example
+  `default-src 'self'`) no longer log violations on every load: Pulse reads
+  the enforced and report-only policies and leaves out the inline speculation
+  rules, applies `BRAND_COLOR` from `appearance.js` instead of an inline
+  `<style>`, and loads its widget icons from SVG files instead of `data:` URIs
+  (select chevrons, date and time shortcuts and selector icons used to be
+  blocked). Pulse scripts, including the related-object dialog's response
+  page, also take django-csp's `request.csp_nonce`, but only when the page
+  already generated it or django-csp's settings say where it goes: reading it
+  under django-csp 3's defaults would add it to `default-src` and switch off
+  the project's `'unsafe-inline'` there.
+
+### Fixed
+- Insights, the "Chart" view and every `PulseModelAdmin` change list crashed
+  with a 500 when a `ModelAdmin.get_fieldsets()` needs an object (for example
+  one that reads `obj.user`). Pulse now falls back to `list_display` and
+  `list_filter` and logs one warning per admin class.
+- Command palette results linked to the wrong object, or a 404, for primary
+  keys containing characters the admin escapes in URLs (`/`, `_`, …): they are
+  now quoted like the admin's own links.
+- The history page's user filter did nothing for user models with UUID or
+  string primary keys.
+- A proxy model registered next to its concrete model was counted twice by
+  the automatic KPIs and "Records by model".
+- A project's own `{% block branding %}` (a plain `#site-name`, often an `h1`
+  with a logo or a `<small>` version) now matches the Pulse header and login
+  card instead of Django's large, light heading.
+
 ## [0.2.0] – 2026-12-09
 
 First release on PyPI (0.1.0 was never published there).
