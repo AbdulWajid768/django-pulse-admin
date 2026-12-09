@@ -282,8 +282,13 @@ class PulseAdminSite(admin.AdminSite):
         users = get_user_model()._default_manager.filter(
             pk__in=queryset.values("user_id").distinct()
         )
-        if chosen["user"].isdigit() and users.filter(pk=chosen["user"]).exists():
-            queryset = queryset.filter(user_id=chosen["user"])
+        user_options = {
+            str(user.pk): user for user in users.order_by(get_user_model().USERNAME_FIELD)
+        }
+        # Match the raw value against the listed keys, not .isdigit(): user
+        # models with UUID or string primary keys are filtered just the same.
+        if chosen["user"] in user_options:
+            queryset = queryset.filter(user_id=user_options[chosen["user"]].pk)
         else:
             chosen["user"] = ""
 
@@ -319,8 +324,8 @@ class PulseAdminSite(admin.AdminSite):
             "next_url": page_url(page.next_page_number()) if page.has_next() else None,
             "models": models,
             "users": [
-                {"value": str(user.pk), "label": user.get_full_name() or user.get_username()}
-                for user in users.order_by(get_user_model().USERNAME_FIELD)
+                {"value": value, "label": user.get_full_name() or user.get_username()}
+                for value, user in user_options.items()
             ],
             "chosen": chosen,
             "filtered": any(chosen.values()),

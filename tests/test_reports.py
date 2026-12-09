@@ -171,6 +171,17 @@ def test_history_filters(admin_client, history, staff):
     assert "Nothing matches these filters." in empty
 
 
+def test_history_user_filter_matches_listed_keys_exactly(admin_client, history, staff):
+    """The filter accepts exactly the values it lists (str(pk)), so it works for
+    UUID and string user keys too, and the chosen option stays selected."""
+    context = admin_client.get(HISTORY + f"?user={staff.pk}").context
+    assert context["chosen"]["user"] == str(staff.pk)
+    page = admin_client.get(HISTORY + f"?user={staff.pk}").content.decode()
+    assert f'<option value="{staff.pk}" selected>' in page
+    near_miss = admin_client.get(HISTORY + f"?user=0{staff.pk}").context
+    assert near_miss["chosen"]["user"] == "" and len(near_miss["entries"]) == 4
+
+
 def test_history_shows_only_models_the_user_may_view(client, staff, history):
     client.force_login(staff)
     context = client.get(HISTORY).context
