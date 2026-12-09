@@ -261,3 +261,38 @@ def test_totals_are_counted_once_per_request(superuser, data):
         again = d.totals(entries)
     assert len(ctx.captured_queries) == 0
     assert dict((e.key, n) for e, n in again)["testapp.customer"] == 12
+
+
+@pytest.mark.django_db
+def test_proxies_of_listed_models_are_not_ranked_twice(superuser, data):
+    """A proxy holds its concrete model's rows: auto KPIs and "Records by model"
+    skip it while the concrete model is listed, so one table is not shown twice."""
+    from django.test.utils import isolate_apps
+
+    from tests.testapp.models import Customer
+
+    with isolate_apps("tests.testapp"):
+
+        class VipCustomer(Customer):
+            class Meta:
+                proxy = True
+                app_label = "testapp"
+
+    admin.site.register(VipCustomer)
+    try:
+        d = make_dashboard(superuser)
+        assert "testapp.vipcustomer" in [e.key for e in d.analytic_models]
+        assert "testapp.vipcustomer" not in [e.key for e in d.ranked_models]
+        assert "testapp.vipcustomer" not in [e.key for e in d.kpi_models]
+        html = dash.ModelSizesWidget().render(d)
+        assert html.count("Customers") == 1 and "Vip customers" not in html
+
+        # With the concrete model gone, the proxy is the only view of those rows.
+        admin.site.unregister(Customer)
+        try:
+            alone = make_dashboard(superuser)
+            assert "testapp.vipcustomer" in [e.key for e in alone.ranked_models]
+        finally:
+            admin.site._registry[Customer] = d.entry("testapp.customer").admin
+    finally:
+        admin.site.unregister(VipCustomer)

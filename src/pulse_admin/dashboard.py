@@ -97,6 +97,18 @@ class Dashboard:
     def analytic_models(self) -> list[ModelEntry]:
         return [e for e in self.models if not conf.is_excluded(e.model)]
 
+    @cached_property
+    def ranked_models(self) -> list[ModelEntry]:
+        """The models ranked for automatic KPIs and "Records by model": a proxy
+        whose concrete model is listed too holds the same rows, so ranking it
+        would show one table twice."""
+        listed = {e.model for e in self.analytic_models}
+        return [
+            e
+            for e in self.analytic_models
+            if not (e.model._meta.proxy and e.model._meta.concrete_model in listed)
+        ]
+
     def entry(self, key: str) -> ModelEntry | None:
         key = key.lower()
         return next((e for e in self.models if e.key == key), None)
@@ -133,7 +145,7 @@ class Dashboard:
         if configured:
             chosen = [self.entry(key) for key in configured]
             return [e for e in chosen if e is not None][:limit]
-        candidates = self.analytic_models[:RANK_CANDIDATES]
+        candidates = self.ranked_models[:RANK_CANDIDATES]
         ranked = sorted(
             self.totals(candidates),
             key=lambda pair: (pair[0].date_field is None, -pair[1]),
@@ -417,7 +429,7 @@ class ModelSizesWidget(Widget):
     limit: int = 8
 
     def get_context_data(self, dashboard):
-        pairs = dashboard.totals(dashboard.analytic_models[:RANK_CANDIDATES])
+        pairs = dashboard.totals(dashboard.ranked_models[:RANK_CANDIDATES])
         pairs = sorted(pairs, key=lambda p: -p[1])[: self.limit]
         total = sum(count for _e, count in pairs)
         items = [
