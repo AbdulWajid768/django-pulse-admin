@@ -21,6 +21,22 @@ def test_nonce_sources():
     assert csp.nonce(Context({"request": SimpleNamespace()})) == ""
 
 
+def test_django_lazy_nonce_is_read_even_before_anything_used_it():
+    """Django's LazyNonce is falsy until generated: testing it would always
+    leave Pulse's scripts without the nonce on a fresh page."""
+
+    class UnreadNonce:
+        def __bool__(self):
+            return False
+
+        def __str__(self):
+            return "fresh"
+
+    assert csp.nonce(Context({"csp_nonce": UnreadNonce()})) == "fresh"
+    # The context processor gives None when the middleware is not installed.
+    assert csp.nonce(Context({"csp_nonce": None})) == ""
+
+
 class LazyNonce:
     """Stands in for django-csp's lazy ``request.csp_nonce``: reading it is
     what puts the nonce in the response header."""

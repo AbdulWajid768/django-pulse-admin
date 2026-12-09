@@ -32,9 +32,14 @@ _DJANGO_CSP_NONCE_SETTINGS = (
 
 def nonce(context) -> str:
     """The page's CSP nonce: ``csp_nonce`` from Django's ``csp`` context
-    processor, else django-csp's ``request.csp_nonce``; ``""`` if neither."""
+    processor, else django-csp's ``request.csp_nonce``; ``""`` if neither.
+
+    Django's ``LazyNonce`` is falsy until something reads it, so it is read
+    here rather than tested: Django puts it only in directives that list
+    ``CSP.NONCE``, so reading it never changes a policy that has no use for it.
+    """
     value = context.get("csp_nonce")
-    if value:
+    if value is not None and str(value):
         return str(value)
     return _django_csp_nonce(context.get("request"))
 
